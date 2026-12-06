@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TextAttributes } from '@opentui/core';
+import { resolveRenderLib, TextAttributes } from '@opentui/core';
 import { frameMatching } from '../../test/frames';
 import { BASH_TOOLS } from '../../test/requests';
 import { TONE } from './theme';
@@ -176,6 +176,33 @@ test('while the answer streams, the status shows the generation speed', async ()
     await Bun.sleep(20);
   }
   expect(shown.size).toBeLessThanOrEqual(2);
+  await escape();
+  await escape();
+  await frameMatching(ui, f => f.includes('⚠ cut off'));
+});
+
+// Each text row holds a native TextBuffer; recreating rows on every spinner tick exhausted them ("Failed to create TextBuffer").
+test('while the answer streams, the spinner ticks without recreating the table rows', async () => {
+  await start();
+  fake.reply({ chunks: ['Hal'], hang: true });
+  await write('hi there');
+  await frameMatching(ui, f => /4\s+Assistant\s+Hal/.test(f));
+  const lib = resolveRenderLib();
+  const create = lib.createTextBuffer.bind(lib);
+  let created = 0;
+  lib.createTextBuffer = method => (created++, create(method));
+  try {
+    const spinners = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      await Bun.sleep(90);
+      await ui.renderOnce();
+      spinners.add(/Hal\s+([⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])/.exec(ui.captureCharFrame())?.[1] ?? '');
+    }
+    expect(spinners.size).toBeGreaterThan(3);
+    expect(created).toBe(0);
+  } finally {
+    lib.createTextBuffer = create;
+  }
   await escape();
   await escape();
   await frameMatching(ui, f => f.includes('⚠ cut off'));

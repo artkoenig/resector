@@ -60,7 +60,6 @@ test('the wheel over the block table shows the preview of older rows while the Q
   await questioned(RUNTIME);
   const y = ui.captureCharFrame().split('\n').findIndex(l => /\d+\s+User\s/.test(l));
   await ui.mockMouse.scroll(10, y, 'up');
-  await ui.mockMouse.scroll(10, y, 'up');
   let frame = await frameMatching(ui, f => previewed(f) === 'go');
   expect(frame).not.toContain('own answer');
   expect(frame).toContain('any key goes back to the question');
