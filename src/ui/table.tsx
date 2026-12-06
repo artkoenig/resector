@@ -1,6 +1,6 @@
 // The block table: a row per visible block (live ones included), a window of them around the selection, and the Template line.
 import type { MouseEvent } from '@opentui/core';
-import { For, Show } from 'solid-js';
+import { Index, Show } from 'solid-js';
 import type { Kind } from '../core/log/events';
 import type { Screen } from './screen';
 import { cell, flagsOf, right } from './format';
@@ -65,26 +65,28 @@ export function BlockTable(props: { gate: Screen; rows: Row[]; visible: Row[]; w
     <>
       <text selectable={false} fg={MUTED} flexShrink={0}>{`     #  ${'Type'.padEnd(11)}  ${cell('Content', titleWidth())}  Tokens  Cache  Flags`}</text>
       <box flexDirection="column" flexGrow={1} overflow="hidden" onMouseScroll={wheel}>
-        {/* Rows change while the model works: text is selected only in the preview. */}
-        <For each={props.visible}>
+        {/* Rows change while the model works: text is selected only in the preview. Rows are rebuilt on every tick and
+            token, so they are kept by position, not identity: each text holds a native TextBuffer, and recreating them
+            all that often exhausts them. */}
+        <Index each={props.visible}>
           {row => {
-            const selected = () => isSelected(gate, row);
-            const fg = () => columnFg(row, selected());
+            const selected = () => isSelected(gate, row());
+            const fg = () => columnFg(row(), selected());
             return (
               <text selectable={false} flexShrink={0} bg={selected() ? SELECTED_BG : undefined} fg={fg().text}>
-                <span style={{ fg: ACCENT }}>{`${selected() ? '┃' : ' '} ${gate.marked().has(row.id) ? '●' : ' '}`}</span>
-                <span style={{ fg: fg().muted }}>{`${right(row.n, 3)}  `}</span>
-                <span style={{ fg: fg().kind, strikethrough: row.removed }}>{row.kind.padEnd(11)}</span>
+                <span style={{ fg: ACCENT }}>{`${selected() ? '┃' : ' '} ${gate.marked().has(row().id) ? '●' : ' '}`}</span>
+                <span style={{ fg: fg().muted }}>{`${right(row().n, 3)}  `}</span>
+                <span style={{ fg: fg().kind, strikethrough: row().removed }}>{row().kind.padEnd(11)}</span>
                 <span>{'  '}</span>
-                <span style={{ fg: fg().muted, strikethrough: row.removed, italic: row.kind === 'Thinking' }}>{cell(row.title, titleWidth())}</span>
+                <span style={{ fg: fg().muted, strikethrough: row().removed, italic: row().kind === 'Thinking' }}>{cell(row().title, titleWidth())}</span>
                 <span>{'  '}</span>
-                <span style={{ fg: fg().tokens }}>{right(row.tokens, 6)}</span>
-                <span style={{ fg: CACHE_COLOR[row.cache] }}>{`    ${row.cache.padEnd(1)}    `}</span>
-                <span style={{ fg: fg().flags }}>{cell(row.flags, FLAGS_WIDTH).trimEnd()}</span>
+                <span style={{ fg: fg().tokens }}>{right(row().tokens, 6)}</span>
+                <span style={{ fg: CACHE_COLOR[row().cache] }}>{`    ${row().cache.padEnd(1)}    `}</span>
+                <span style={{ fg: fg().flags }}>{cell(row().flags, FLAGS_WIDTH).trimEnd()}</span>
               </text>
             );
           }}
-        </For>
+        </Index>
         <Show when={gate.hiding() && props.rows.every(r => r.removed)}>
           <text selectable={false} fg={MUTED} flexShrink={0}>{'        no blocks shown'}</text>
         </Show>
