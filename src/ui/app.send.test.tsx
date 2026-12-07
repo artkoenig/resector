@@ -188,9 +188,9 @@ test('while the answer streams, the spinner ticks without recreating the table r
   await write('hi there');
   await frameMatching(ui, f => /4\s+Assistant\s+Hal/.test(f));
   const lib = resolveRenderLib();
-  const create = lib.createTextBuffer.bind(lib);
+  const create = lib.createContextTextBuffer.bind(lib);
   let created = 0;
-  lib.createTextBuffer = method => (created++, create(method));
+  lib.createContextTextBuffer = (context, options) => (created++, create(context, options));
   try {
     const spinners = new Set<string>();
     for (let i = 0; i < 10; i++) {
@@ -201,7 +201,7 @@ test('while the answer streams, the spinner ticks without recreating the table r
     expect(spinners.size).toBeGreaterThan(3);
     expect(created).toBe(0);
   } finally {
-    lib.createTextBuffer = create;
+    lib.createContextTextBuffer = create;
   }
   await escape();
   await escape();
