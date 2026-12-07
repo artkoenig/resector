@@ -31,6 +31,21 @@ test('the active policy edits the Context before the request, attributed to it, 
   expect(JSON.stringify(g.sent[0]!.request)).not.toContain('old');
 });
 
+test('a block the policy removed is gone while the policy still runs; a policy failing then strikes it through again', async () => {
+  let pass = 0;
+  const slow: Policy = { name: 'slow', run: () => (++pass === 1 ? [{ op: 'remove', id: 3 }] : pass === 2 ? [{ op: 'edit', id: 99, content: 'x' }] : []) };
+  const g = policed({ users: ['old', 'new'], countDelay: 20, policies: [slow] });
+  const removed = () => g.gate.reviewed().find(b => b.id === 3)?.removed;
+  const sending = g.gate.send();
+  await until(() => g.events.some(e => e.type === 'Remove'));
+  expect(g.gate.policing()).toBe('slow');
+  expect(removed()).toBeUndefined();
+  await sending;
+  await settled(g.gate);
+  expect(g.gate.status()?.text).toStartWith('policy slow:');
+  expect(removed()).toBe(true);
+});
+
 test('the policy runs before every request, the follow-ups of the tool loop too; an undone operation comes back', async () => {
   const seen: number[][] = [];
   const drop: Policy = { name: 'drop', run: context => (seen.push([]), context.blocks.filter(b => b.kind === 'User' && b.content === 'drop me').map(b => ({ op: 'remove', id: b.id }))) };
