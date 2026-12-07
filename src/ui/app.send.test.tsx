@@ -287,13 +287,17 @@ test('the preview shows every block muted, Thinking in italics', async () => {
 });
 
 // The colour of the last span holding `text`, once it is not the muted one: tree-sitter highlights in the background.
+// Spans are captured only after a completed render: the highlight schedules renders, and a capture during one fails (OutputBusy).
 async function highlighted(text: string) {
-  const fg = () => {
+  let fg = '';
+  for (let i = 0; i < 200; i++) {
+    await ui.renderOnce();
     const span = ui.captureSpans().lines.flatMap(l => l.spans).findLast(s => s.text.includes(text));
-    return span ? Array.from(span.fg.buffer.slice(0, 3)).join() : '';
-  };
-  await until(() => fg() !== '' && fg() !== '138,138,138');
-  return fg();
+    fg = span ? Array.from(span.fg.buffer.slice(0, 3)).join() : '';
+    if (fg !== '' && fg !== '138,138,138') return fg;
+    await Bun.sleep(10);
+  }
+  throw new Error(`"${text}" not highlighted, last colour: ${fg}`);
 }
 
 test('the preview renders Markdown: markers hidden, headings and bold stand out', async () => {
