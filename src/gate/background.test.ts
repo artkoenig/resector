@@ -11,7 +11,7 @@ test('a bash call with background runs as a Background Process: its result says 
   await settled(g.gate);
   expect(g.events.filter(e => e.type === 'BlockAdded' && e.id >= 4 || e.type === 'BackgroundStarted').slice(0, 3)).toEqual([
     { type: 'BlockAdded', id: 4, kind: 'Tool Call', origin: 'model', content: 'serve', background: true },
-    { type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', content: 'started serve\n[running in the background: pid 4242 · log /home/background/4242.log · stop: kill -- -4242]', call: 4 },
+    { type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', content: 'started serve\n[running in the background: pid 4242 · log /home/background/4242.log · stop: kill -- -4242 · a Note tells you when it ends; no need to poll]', call: 4 },
     { type: 'BackgroundStarted', call: 4, pid: 4242, log: '/home/background/4242.log' },
   ]);
 });

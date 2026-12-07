@@ -63,13 +63,13 @@ test('a result whose leftover processes were killed says so before how it ended'
   expect(resultText({ output: '', exit: 0, stopped: null, leftover: true }, 120)).toBe('[processes it left running were killed; start long-running ones with background: true]\n[exit 0]');
 });
 
-test('a Background Process still running: its last 20 lines, then its pid, log and how to stop it', () => {
+test('a Background Process still running: its last 20 lines, then its pid, log, how to stop it and that a Note tells its end', () => {
   const output = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
   const lines = Array.from({ length: 20 }, (_, i) => `line ${i + 6}`).join('\n');
   expect(resultText({ output, exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120))
-    .toBe(`${lines}\n[running in the background: pid 42 · log /h/42.log · stop: kill -- -42]`);
+    .toBe(`${lines}\n[running in the background: pid 42 · log /h/42.log · stop: kill -- -42 · a Note tells you when it ends; no need to poll]`);
   expect(resultText({ output: '', exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120))
-    .toBe('[running in the background: pid 42 · log /h/42.log · stop: kill -- -42]');
+    .toBe('[running in the background: pid 42 · log /h/42.log · stop: kill -- -42 · a Note tells you when it ends; no need to poll]');
   // A Subagent's output is in its log only.
   expect(resultText({ output: 'a\n', exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120, 'subagent'))
     .toBe('[Subagent started: pid 42 · log /h/42.log · stop: kill -- -42]');
