@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createBackground } from './background';
 import { createRunner } from './runner';
+import { running } from '../../../test/process';
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'resector-run-')));
 const run = (command: string, { timeout = 120, signal = new AbortController().signal } = {}) => {
@@ -51,7 +52,7 @@ test('a command leaving a process running returns when bash exits; the leftover 
   expect(result).toEqual({ output: 'a\n', exit: 0, stopped: null, leftover: true });
   const pid = Number(await Bun.file(join(cwd, 'leftover.pid')).text());
   await Bun.sleep(50);
-  expect(() => process.kill(pid, 0)).toThrow();
+  expect(running(pid)).toBe(false);
 });
 
 test('a call with background runs in the registry: still running after the wait, it returns its pid and log', async () => {

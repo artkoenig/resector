@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { startFakeLlamaCpp, type Reply } from '../../test/fake-llamacpp';
+import { running } from '../../test/process';
 import { configPaths } from '../adapters/fs/config';
 import { projectSessionsDir } from '../adapters/store/session-log';
 import { openTty } from '../adapters/terminal/tty';
@@ -206,8 +207,7 @@ const withServer = (p: ReturnType<typeof project>) => (writeFileSync(join(p.dir,
 const serverAlive = (dir: string) => {
   try {
     const pid = Number(readFileSync(join(dir, 'server.pid'), 'utf8'));
-    process.kill(pid, 0);
-    return pid > 0;
+    return pid > 0 && running(pid);
   } catch {
     return false;
   }
@@ -238,7 +238,7 @@ test('SIGTERM kills the running call, then exits 143', async () => {
   reply({ calls: [{ name: 'bash', arguments: JSON.stringify({ command: 'bash serve.sh' }) }] });
   const { code } = await resector(p, ['-p', 'go', '--auto-approve'], { terminate: () => serverAlive(p.dir) });
   expect(code).toBe(143);
-  // Killed, it counts as alive until init reaped it.
+  // Killed, it can take a moment to go.
   for (let i = 0; i < 100 && serverAlive(p.dir); i++) await Bun.sleep(10);
   expect(serverAlive(p.dir)).toBe(false);
 });
