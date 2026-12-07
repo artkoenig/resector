@@ -59,7 +59,8 @@ export function resultText({ output, exit, stopped, leftover, background }: RunR
     const where = `pid ${pid} · log ${log} · stop: kill -- -${pid}`;
     if (tool === 'subagent') return `[Subagent started: ${where}${worktree ? ` · worktree ${worktree.path} · branch ${worktree.branch}` : ''}]`;
     const last = output.trimEnd().split('\n').slice(-BACKGROUND_LINES).join('\n');
-    return [last, `[running in the background: ${where}]`].filter(Boolean).join('\n');
+    // Without it, models poll with sleep for an exit that comes to them by itself.
+    return [last, `[running in the background: ${where} · a Note tells you when it ends; no need to poll]`].filter(Boolean).join('\n');
   }
   const end = stopped === 'killed' ? '[killed]' : stopped === 'timeout' ? `[timeout after ${timeout} s]` : `[exit ${exit}]`;
   const lines = [output.trimEnd(), leftover ? '[processes it left running were killed; start long-running ones with background: true]' : '', end];
