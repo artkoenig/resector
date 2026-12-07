@@ -16,7 +16,7 @@ function script(name: string, body: string) {
 function editor(env: Record<string, string | undefined>) {
   const dir = mkdtempSync(join(tmpdir(), 'resector-editor-'));
   const calls: string[] = [];
-  const edit = createEditor({ env, dir, suspend: () => calls.push('suspend'), resume: () => calls.push('resume') });
+  const edit = createEditor({ env, dir, suspend: () => void calls.push('suspend'), resume: () => void calls.push('resume') });
   return { edit, calls, files: () => readdirSync(dir) };
 }
 
@@ -50,9 +50,20 @@ test('a file is opened in $EDITOR itself, the screen handed over and taken back'
   const file = join(dir, 'a.ts');
   writeFileSync(file, 'x');
   const calls: string[] = [];
-  const open = createFileEditor({ env: { EDITOR: script('mark', 'echo edited > "$1"') }, suspend: () => calls.push('suspend'), resume: () => calls.push('resume') });
+  const open = createFileEditor({ env: { EDITOR: script('mark', 'echo edited > "$1"') }, suspend: () => void calls.push('suspend'), resume: () => void calls.push('resume') });
   await open(file);
   expect(readFileSync(file, 'utf8')).toBe('edited\n');
   expect(calls).toEqual(['suspend', 'resume']);
   await expect(createFileEditor({ env: { EDITOR: script('fail2', 'exit 3') }, suspend() {}, resume() {} })(file)).rejects.toThrow(/exited with 3/);
+});
+
+// OpenTUI hands the terminal over and back asynchronously; the editor runs only once it is handed over.
+test('an asynchronous hand-over is awaited before the editor runs, the take-back before the text returns', async () => {
+  const calls: string[] = [];
+  const later = (name: string) => () => new Promise<void>(done => setTimeout(() => (calls.push(name), done()), 5));
+  const edit = createEditor({ env: { EDITOR: script('log', `echo edited > "$1"`) }, suspend: later('suspended'), resume: later('resumed') });
+  const text = await edit('x');
+  calls.push('returned');
+  expect(text).toBe('edited\n');
+  expect(calls).toEqual(['suspended', 'resumed', 'returned']);
 });
