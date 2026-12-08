@@ -119,6 +119,8 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   createEffect(() => phase() === 'instruction' && gate.measure(draft()));
   // Find: the term in the prompt band, the selection on its occurrence, the preview at its line.
   const find = createFind(gate);
+  // The occurrences of Find in one block; none while Find is closed.
+  const foundIn = (id: number) => (find.open() ? find.found().filter(o => o.id === id) : []);
   const startFind = () => {
     find.start();
     setMode('find');
@@ -308,8 +310,8 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
                   <Show when={logOf(row())}>
                     {(log: () => { path: string; running: boolean }) => <text fg={MUTED}>{`log ${log().path} · ${log().running ? 'running' : 'ended'}`}</text>}
                   </Show>
-                  <Show when={find.open() && find.found().some(o => o.id === row().id)} fallback={<Preview shown={shown(row())} />}>
-                    <Found content={row().content} found={find.found().filter(o => o.id === row().id)} length={find.term().length} current={find.current()?.at} />
+                  <Show when={foundIn(row().id).length > 0} fallback={<Preview shown={shown(row())} />}>
+                    <Found content={row().content} found={foundIn(row().id)} length={find.term().length} current={find.current()?.at} />
                   </Show>
                 </scrollbox>
               </Band>
