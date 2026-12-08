@@ -1,20 +1,26 @@
 // The prompt band's meta line (what Enter does, or the Compaction's effect) and the status line of the step under way.
-import { Show } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
 import type { Compaction, Status, Streaming } from '../gate';
 import type { Screen } from './screen';
 import { cell } from './format';
 import { count, formatTokens, rateText, titleOf } from '../gate/text';
 import { ACCENT, KIND_COLOR, MUTED, TONE } from './theme';
 
-export type Mode = 'context' | 'input';
+export type Mode = 'context' | 'input' | 'find';
 
 // Meta line of the prompt band: what Enter does with the draft.
 export function PromptMeta(props: { mode: Mode }) {
   return (
-    <Show when={props.mode !== 'context'}>
-      <span style={{ fg: KIND_COLOR.User }}>User</span>
-      <span style={{ fg: MUTED }}>  adds a block and sends the Context · @path[:a-b] adds a file</span>
-    </Show>
+    <Switch>
+      <Match when={props.mode === 'input'}>
+        <span style={{ fg: KIND_COLOR.User }}>User</span>
+        <span style={{ fg: MUTED }}>  adds a block and sends the Context · @path[:a-b] adds a file</span>
+      </Match>
+      <Match when={props.mode === 'find'}>
+        <span style={{ fg: ACCENT }}>Find</span>
+        <span style={{ fg: MUTED }}>  jumps to the blocks shown that contain the term · a capital letter matches case</span>
+      </Match>
+    </Switch>
   );
 }
 

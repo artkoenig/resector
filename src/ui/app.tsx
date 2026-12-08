@@ -13,7 +13,8 @@ import { dockMode, type KeyMode, keysOf } from './hints';
 import { createKeys, modifierOf } from './keys';
 import { Band, ErrorBand, errorBandLines, Footer, footerLines, inputLinesOf, PromptBand, promptLines } from './parts';
 import { type Pointer, setPointer } from './pointer';
-import { Checks, Preview, ReferenceHint, type Shown } from './preview';
+import { Checks, Found, Preview, ReferenceHint, type Shown } from './preview';
+import { createFind } from './find';
 import { CompactionMeta, type Mode, PromptMeta, statusOf } from './prompt';
 import { createSuggestions, Suggestions } from './suggestions';
 import { BlockTable, createRows, isSelected, type Row, SPINNER } from './table';
@@ -116,7 +117,26 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   // The instruction line starts empty, on `i` or when blocked with the draft of the last run.
   createEffect(on(phase, p => p === 'instruction' && editDraft(gate.compacting()!.draft)));
   createEffect(() => phase() === 'instruction' && gate.measure(draft()));
-  const keyMaps = createKeys(gate, { draft, editDraft, setMode, leaveInput, startInput, scrollPreview, previewPage, onQuit: props.onQuit });
+  // Find: the term in the prompt band, the selection on its occurrence, the preview at its line.
+  const find = createFind(gate);
+  const startFind = () => {
+    find.start();
+    setMode('find');
+  };
+  const findKeys: Record<string, () => void> = {
+    return: find.next,
+    'shift+return': find.previous,
+    escape: () => {
+      find.close();
+      setMode('context');
+    },
+  };
+  createEffect(on(find.current, o => {
+    const row = selectedRow();
+    if (!o || !row || row.id !== o.id) return;
+    preview?.scrollTo(row.content.slice(0, o.at).split('\n').length - 1);
+  }));
+  const keyMaps = createKeys(gate, { draft, editDraft, setMode, leaveInput, startInput, startFind, scrollPreview, previewPage, onQuit: props.onQuit });
 
   // What a key does: the command suggestions win while any are shown; a Compaction under review locks the Gate.
   function actionOf(key: string, name: string) {
@@ -125,6 +145,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
     // By full name: shift+Enter breaks the line, plain Enter sends.
     if (phase() === 'instruction') return keyMaps.instruction[name];
     if (docked.open()) return docked.keyOf(key, name);
+    if (mode() === 'find') return findKeys[name];
     return mode() !== 'context' ? keyMaps.input[name] : keyMaps.gateAction(name);
   }
   useKeyboard(key => {
@@ -181,7 +202,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
     />
   );
   // The draft or the Compaction instruction: several lines, pasted or broken with shift+Enter.
-  const writing = () => mode() !== 'context' || phase() === 'instruction';
+  const writing = () => mode() === 'input' || phase() === 'instruction';
   const answering = () => docked.open() && docked.typingOwn();
   const inputLines = () => (writing() ? inputLinesOf(draft()) : 1);
   const [area, setArea] = createSignal<TextareaRenderable>();
@@ -250,7 +271,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
       <Show when={gate.hiding()}>
         <FilterLine gate={gate} />
       </Show>
-      <BlockTable gate={gate} rows={rows()} visible={visibleRows()} width={width()} onWheel={docked.peek} />
+      <BlockTable gate={gate} rows={rows()} visible={visibleRows()} width={width()} onWheel={docked.peek} found={find.open() ? new Set(find.found().map(o => o.id)) : undefined} />
       <box flexDirection="column" height={bandHeight() + 1} flexShrink={0}>
         <Show when={dockLayout()}>
           {(layout: () => DockLayout) => (
@@ -287,7 +308,9 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
                   <Show when={logOf(row())}>
                     {(log: () => { path: string; running: boolean }) => <text fg={MUTED}>{`log ${log().path} · ${log().running ? 'running' : 'ended'}`}</text>}
                   </Show>
-                  <Preview shown={shown(row())} />
+                  <Show when={find.open() && find.found().some(o => o.id === row().id)} fallback={<Preview shown={shown(row())} />}>
+                    <Found content={row().content} found={find.found().filter(o => o.id === row().id)} length={find.term().length} current={find.current()?.at} />
+                  </Show>
                 </scrollbox>
               </Band>
             </>
@@ -313,7 +336,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
           </Show>
         }
       >
-        <Show when={answering()} fallback={
+        <Show when={answering() || mode() === 'find'} fallback={
           <Show when={writing()} fallback={<text selectable={false} fg={idle().fg}>{idle().text}</text>}>
             <box flexDirection="row" flexGrow={1}>
               <Show when={phase() === 'instruction'}>
@@ -323,10 +346,18 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
             </box>
           </Show>
         }>
-          <box flexDirection="row" flexGrow={1}>
-            <text selectable={false} fg={ACCENT} flexShrink={0}>{'answer > '}</text>
-            {draftInput()}
-          </box>
+          <Show when={mode() === 'find'} fallback={
+            <box flexDirection="row" flexGrow={1}>
+              <text selectable={false} fg={ACCENT} flexShrink={0}>{'answer > '}</text>
+              {draftInput()}
+            </box>
+          }>
+            <box flexDirection="row" flexGrow={1}>
+              <text selectable={false} fg={ACCENT} flexShrink={0}>{'find > '}</text>
+              <input focused value={find.term()} onInput={find.type} flexGrow={1} backgroundColor={PANEL_BG} focusedBackgroundColor={PANEL_BG} textColor={TEXT} focusedTextColor={TEXT} cursorColor={ACCENT} />
+              <text selectable={false} fg={find.found().length ? MUTED : TONE.warn} flexShrink={0}>{find.counter()}</text>
+            </box>
+          </Show>
         </Show>
       </PromptBand>
       <Footer status={footerStatus()} hints={keys()} width={width()} />

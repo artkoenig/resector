@@ -12,6 +12,7 @@ export type Ui = {
   leaveInput: () => void;
   // `/` and `@` in the Context start a command or a file reference in the input line.
   startInput: (text: string) => () => void;
+  startFind: () => void;
   scrollPreview: (lines: number) => void;
   previewPage: () => number;
   onQuit: () => void;
@@ -50,6 +51,7 @@ export const CONTEXT_KEYS: Binding[] = [
   { key: 'pageup', run: (_, ui) => ui.scrollPreview(-ui.previewPage()), busy: true },
   { key: 'pagedown', run: (_, ui) => ui.scrollPreview(ui.previewPage()), busy: true },
   { key: 'e', run: gate => gate.edit(), hint: 'edit', single: true },
+  { key: 'f', run: (_, ui) => ui.startFind(), hint: 'find', busy: true },
   { key: 'k', run: gate => gate.killBackground(), hint: 'kill', single: true, busy: true, when: gate => gate.killable() },
   { key: 'd', run: gate => gate.remove(), hint: 'remove', marked: 'remove' },
   { key: 'space', run: gate => gate.toggleMark(), hint: 'mark', marked: 'mark' },
