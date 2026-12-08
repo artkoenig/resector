@@ -9,7 +9,7 @@ import type { Kind, Tool } from '../core/log/events';
 import type { Reviewed } from '../gate/review';
 import { parseReference } from '../core/notes/files';
 import { drawMermaid } from './mermaid';
-import { ACCENT, BORDER, FAINT, KIND_COLOR, MUTED, TEXT, TONE } from './theme';
+import { ACCENT, BG, BORDER, FAINT, KIND_COLOR, MUTED, TEXT, TONE } from './theme';
 
 // OpenTUI ships JavaScript, TypeScript, Markdown and Zig; bash comes from the grammar the approval already uses.
 // Other file types show unstyled.
@@ -121,6 +121,28 @@ function Content(props: { content: string; filetype: string | undefined; live: b
         {(ft: () => string) => <code content={props.content} filetype={ft()} syntaxStyle={syntax(renderer)} fg={MUTED} wrapMode="word" />}
       </Match>
     </Switch>
+  );
+}
+
+// While Find is open: the block as plain text, its occurrences of the term marked, the current one most.
+export function Found(props: { content: string; found: readonly { at: number }[]; length: number; current: number | undefined }) {
+  const parts = () => {
+    const out: { text: string; mark?: 'current' | 'other' }[] = [];
+    let from = 0;
+    for (const { at } of props.found) {
+      out.push({ text: props.content.slice(from, at) });
+      out.push({ text: props.content.slice(at, at + props.length), mark: at === props.current ? 'current' : 'other' });
+      from = at + props.length;
+    }
+    out.push({ text: props.content.slice(from) });
+    return out;
+  };
+  return (
+    <text fg={MUTED}>
+      <For each={parts()}>
+        {p => (p.mark ? <span style={p.mark === 'current' ? { fg: BG, bg: ACCENT } : { fg: ACCENT, underline: true }}>{p.text}</span> : <span>{p.text}</span>)}
+      </For>
+    </text>
   );
 }
 

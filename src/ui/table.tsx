@@ -51,7 +51,8 @@ export function createRows(gate: Screen, tick: () => number) {
 
 export const isSelected = (gate: Screen, row: Row) => !row.removed && row.id === gate.selected();
 
-export function BlockTable(props: { gate: Screen; rows: Row[]; visible: Row[]; width: number; onWheel?: () => void }) {
+// found: the blocks Find has an occurrence in, while it is open.
+export function BlockTable(props: { gate: Screen; rows: Row[]; visible: Row[]; width: number; onWheel?: () => void; found?: ReadonlySet<number> }) {
   const gate = props.gate;
   const titleWidth = () => Math.max(8, props.width - FIXED_COLUMNS);
   // The wheel over the block table moves the selection, like ↑↓ (also while busy).
@@ -78,7 +79,7 @@ export function BlockTable(props: { gate: Screen; rows: Row[]; visible: Row[]; w
                 <span style={{ fg: fg().muted }}>{`${right(row().n, 3)}  `}</span>
                 <span style={{ fg: fg().kind, strikethrough: row().removed }}>{row().kind.padEnd(11)}</span>
                 <span>{'  '}</span>
-                <span style={{ fg: fg().muted, strikethrough: row().removed, italic: row().kind === 'Thinking' }}>{cell(row().title, titleWidth())}</span>
+                <span style={{ fg: props.found?.has(row().id) ? ACCENT : fg().muted, strikethrough: row().removed, italic: row().kind === 'Thinking' }}>{cell(row().title, titleWidth())}</span>
                 <span>{'  '}</span>
                 <span style={{ fg: fg().tokens }}>{right(row().tokens, 6)}</span>
                 <span style={{ fg: CACHE_COLOR[row().cache] }}>{`    ${row().cache.padEnd(1)}    `}</span>
