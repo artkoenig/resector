@@ -1,4 +1,4 @@
-// UI tests: Find (f) – jump to the blocks whose text contains a term.
+// UI tests: Find (s) – jump to the blocks whose text contains a term.
 import { expect, test } from 'bun:test';
 import { frameMatching } from '../../test/frames';
 import { escape, press, previewed, start, ui, useHarness, withUsers, write } from './app.harness';
@@ -6,11 +6,11 @@ import { escape, press, previewed, start, ui, useHarness, withUsers, write } fro
 useHarness();
 
 const find = async (term: string) => {
-  await press('f');
+  await press('s');
   await ui.mockInput.typeText(term);
 };
 
-test('f finds the term once typing stops: the first occurrence from the selected block on, the count; enter and shift+enter step through, wrapping', async () => {
+test('s finds the term once typing stops: the first occurrence from the selected block on, the count; enter and shift+enter step through, wrapping', async () => {
   const { events } = await withUsers('zebra one', 'two', 'zebra three');
   const before = events().length;
   await find('zebra');
@@ -61,7 +61,7 @@ test('f again starts with the last term; typing replaces it', async () => {
   await frameMatching(ui, f => f.includes('1/1'));
   await escape();
   await frameMatching(ui, f => !f.includes('find >'));
-  await press('f');
+  await press('s');
   await frameMatching(ui, f => f.includes('find > zebra'));
   await ui.mockInput.typeText('lion');
   const frame = await frameMatching(ui, f => previewed(f) === 'lion two');

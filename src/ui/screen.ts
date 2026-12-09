@@ -21,6 +21,7 @@ export function createScreen({ hidden = ['tool-calls'], ...options }: ScreenOpti
     hidden: sel.hidden,
     hiding: sel.hiding,
     passes: sel.passes,
+    cycleView: sel.cycleView,
     // The Kind Filters' share of the Context: the sent blocks shown, their tokens (null while counting).
     filterShare: () => {
       const indexes = sent().flatMap((b, i) => (sel.hides(b.kind) ? [] : [i]));
