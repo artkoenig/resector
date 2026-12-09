@@ -8,6 +8,7 @@ import { inlineImages, renderNative } from '../core/render/native';
 import { openingBlocks } from '../core/session/session';
 import type { ChatResult } from '../core/tools/answer';
 import { errorText, formatTokens, generationRate, speedText } from './text';
+import { perFrame } from './frame';
 import type { BackgroundSlice } from './background';
 import type { GitSlice } from './git';
 import { same, type Kernel } from './kernel';
@@ -117,20 +118,30 @@ export function createSend(k: Kernel, sel: View, deps: { loop: ToolLoop; policy:
       append({ type: 'RequestSent', hash: Bun.hash(JSON.stringify(payload)).toString(16), tokens: total });
       sel.setMarked(new Set<number>());
       follow(nextId());
-      const onThinking = (d: string) => setStreaming({ ...streaming()!, thinking: streaming()!.thinking + d });
-      // The answer follows its reasoning: the selection moves on with it.
+      // The answer as it streams, shown once a frame.
+      const live: Streaming = { ...streaming()! };
+      const frame = perFrame(() => {
+        // The answer follows its reasoning: the selection moves on with it.
+        if (live.thinking && live.text && !streaming()!.text && sel.selected() === nextId()) follow(nextId() + 1);
+        setStreaming({ ...live });
+      });
+      const onThinking = (d: string) => {
+        live.thinking += d;
+        frame.schedule();
+      };
       const onDelta = (d: string) => {
-        const { thinking, text } = streaming()!;
-        if (thinking && !text && sel.selected() === nextId()) follow(nextId() + 1);
-        setStreaming({ ...streaming()!, text: text + d });
+        live.text += d;
+        frame.schedule();
       };
       const onToken = () => {
-        const s = streaming()!;
-        setStreaming({ ...s, tokens: s.tokens + 1, first: s.first ?? Date.now() });
+        live.tokens++;
+        live.first ??= Date.now();
+        frame.schedule();
       };
       const sent = Date.now();
-      const result = await backend().chat(inlineImages(payload, deps.project.images.load), { signal: abort.signal, onDelta, onThinking, onToken, maxTokens: k.budgetOf(total).maxTokens });
-      const speed = speedOf(result, streaming()!, sent);
+      const chat = backend().chat(inlineImages(payload, deps.project.images.load), { signal: abort.signal, onDelta, onThinking, onToken, maxTokens: k.budgetOf(total).maxTokens });
+      const result = await chat.finally(frame.flush);
+      const speed = speedOf(result, live, sent);
       setStreaming(null);
       ended = loop.finish(result, did, speed);
     } catch (e) {

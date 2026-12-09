@@ -33,7 +33,8 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   const timer = setInterval(() => gate.busy() && setTick(tick() + 1), 80);
   onCleanup(() => clearInterval(timer));
 
-  const rows = createRows(gate, tick);
+  // Read by the table, the preview and the selection many times a frame: built once per change.
+  const rows = createMemo(createRows(gate, tick));
   // A running Background Process's log, read again and again while its Tool Result is selected: the preview shows it live.
   const [polled, setPolled] = createSignal(0);
   const poll = setInterval(() => {
