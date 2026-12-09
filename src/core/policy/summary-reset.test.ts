@@ -150,6 +150,19 @@ test('without the closing tag there is no summary yet', () => {
   expect(summaryReset({ window: 99, used: 10, blocks: blocks('User', ['Assistant', { content: '<summary>half' }], 'User') })).toEqual([]);
 });
 
+test('an answer to the error is the summary without its tags too; one to anything else, or cut off after the opening tag, is not', () => {
+  const answering = (content: string, ...between: Spec[]) =>
+    summaryReset({ window: 99, used: 10, blocks: blocks('System', intro, 'User', 'Tool Call', ['Tool Result', { content: ERROR }], ...between, ['Assistant', { content }]) });
+  expect(answering('## Task\nfix x')).toEqual([
+    { op: 'note', after: 6, content: `${HANDOVER}\n\n## Task\nfix x` },
+    ...[3, 4, 6].map(id => ({ op: 'remove' as const, id })),
+    send,
+  ]);
+  expect(answering('## Task\nfix x', 'Thinking')[0]).toEqual({ op: 'note', after: 7, content: `${HANDOVER}\n\n## Task\nfix x` });
+  expect(answering('<summary>half')).toEqual([]);
+  expect(summaryReset({ window: 99, used: 10, blocks: blocks('System', intro, 'User', 'Tool Call', 'Tool Result', ['Assistant', { content: '## Task' }]) })).toEqual([]);
+});
+
 test('the handover says the files are as the summary describes and its patches apply as they are', () => {
   expect(HANDOVER).toContain('the files are as it describes them');
   expect(HANDOVER).toContain('its Patches are planned against them: apply them as they are');

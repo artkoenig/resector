@@ -39,9 +39,9 @@ function introduced(blocks: PolicyBlock[]): PolicyOperation[] {
 // there is overwritten, else a new one in its place. Every other block before it removed; then sent on, the summary
 // ended the tool loop and the user need not ask to go on.
 function resetTo(blocks: PolicyBlock[]): PolicyOperation[] {
-  const answer = blocks.findLast(b => b.kind === 'Assistant' && SUMMARY.test(b.content));
+  const answer = blocks.findLast((b, i) => b.kind === 'Assistant' && (SUMMARY.test(b.content) || answersError(blocks, i)));
   if (!answer) return [];
-  const content = `${HANDOVER}\n\n${SUMMARY.exec(answer.content)![1]!.trim()}`;
+  const content = `${HANDOVER}\n\n${(SUMMARY.exec(answer.content)?.[1] ?? answer.content).trim()}`;
   const handover = blocks.find(isHandover);
   // A Tool Pair goes with its Tool Call.
   const before = blocks.filter(b => b !== handover && blocks.indexOf(b) < blocks.indexOf(answer) && removable(b) && b.kind !== 'Tool Result' && !b.background?.running);
@@ -69,6 +69,13 @@ function errored({ window, used, blocks }: PolicyContext): PolicyOperation[] {
     ...results.filter(b => b.content !== ERROR).map(b => ({ op: 'edit' as const, id: b.id, content: ERROR })),
     { op: 'thinking', mode: 'off' },
   ];
+}
+
+// An answer to the error is the summary even without its tags: models drop them, and else the tool loop ends with it.
+// One with an opening tag only was cut off: no summary yet.
+function answersError(blocks: PolicyBlock[], i: number): boolean {
+  const before = blocks.slice(0, i).findLast(b => b.kind !== 'Thinking');
+  return before?.kind === 'Tool Result' && before.content === ERROR && !blocks[i]!.content.includes('<summary>') && blocks[i]!.content.trim() !== '';
 }
 
 const isIntro = (b: PolicyBlock) => b.origin === 'policy' && b.content === INTRO;
