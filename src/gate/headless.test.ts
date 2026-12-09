@@ -1,6 +1,7 @@
 // Headless Run tests without a renderer: the outcome of a run, holds going on, turns, the Terminal.
 import { expect, test } from 'bun:test';
 import { TOOLS } from '../core/tools/catalog';
+import { BUILT_IN } from '../core/policy/built-in';
 import type { Policy } from '../core/policy/policy';
 import { background, bash, gateWith, results } from './gate.harness';
 import type { Terminal } from './ports';
@@ -182,6 +183,15 @@ test('no policy sends on after the summary', async () => {
   g.reply({ content: 'hello' }, { content: 'the summary' }, { content: 'never' });
   expect(await g.gate.run({ prompt: 'hi', summary: SUMMARY })).toMatchObject({ turns: 1, summary: { text: 'the summary' } });
   expect(g.sent).toHaveLength(2);
+});
+
+test('with summary-reset a run goes on after the model\'s summary, with tags or without; the Subagent\'s summary comes at the end', async () => {
+  for (const written of ['<summary>a.ts read</summary>', '## Task\na.ts read']) {
+    const g = gateWith({ window: 90, global: { 'cat *': 'allow' }, policies: BUILT_IN });
+    g.gate.submit('/policy summary-reset');
+    g.reply({ calls: [bash('cat a.ts')] }, { content: written }, { content: 'fixed' }, { content: 'the summary' });
+    expect(await g.gate.run({ prompt: 'fix x', summary: SUMMARY })).toMatchObject({ kind: 'answer', text: 'fixed', turns: 3, summary: { text: 'the summary' } });
+  }
 });
 
 test('no summary after an error; one that fails or stays empty says why, the Outcome stays', async () => {

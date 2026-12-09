@@ -29,7 +29,7 @@ function project({ config = true, headless = {}, permission, tty, bash, subagent
   const env = { HOME: join(root, 'home'), XDG_CONFIG_HOME: join(root, 'config'), XDG_DATA_HOME: join(root, 'data'), RESECTOR_CONFIG: join(root, 'config.jsonc') };
   const typed = join(root, 'tty');
   if (tty) writeFileSync(typed, tty.map(l => `${l}\n`).join(''));
-  if (config) writeFileSync(env.RESECTOR_CONFIG, JSON.stringify({ profiles: Object.fromEntries(['local', ...(profiles ?? [])].map(name => [name, { backend: 'llamacpp', endpoint: fake.url, window: 2048 }])), defaultProfile: 'local', headless, permission, bash, subagent }));
+  if (config) writeFileSync(env.RESECTOR_CONFIG, JSON.stringify({ profiles: Object.fromEntries(['local', ...(profiles ?? [])].map(name => [name, { backend: 'llamacpp', endpoint: fake.url, window: 32768 }])), defaultProfile: 'local', headless, permission, bash, subagent }));
   const logs = () => {
     const at = projectSessionsDir(configPaths({ home: env.HOME, cwd: dir, env }));
     return (existsSync(at) ? readdirSync(at) : []).filter(f => f.endsWith('.jsonl')).map(f => join(at, f));
