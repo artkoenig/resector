@@ -333,7 +333,7 @@ test('while the answer streams, ↑↓ select and the preview scrolls; the Conte
   fake.reply({ chunks: ['Hal'], hang: true });
   await write('hi there');
   let frame = await frameMatching(ui, f => /4\s+Assistant\s+Hal/.test(f));
-  expect(frame).toContain('esc stop after  q quit');
+  expect(frame).toContain('esc stop after  f filter  q quit');
   await press('up');
   frame = await frameMatching(ui, f => previewed(f) === 'hi there');
   await press('d');

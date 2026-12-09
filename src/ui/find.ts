@@ -1,4 +1,4 @@
-// Find (f): the term typed, its occurrences in the blocks the Gate shows, the one the selection is on.
+// Find (s): the term typed, its occurrences in the blocks the Gate shows, the one the selection is on.
 // UI state like the Kind Filters: changes nothing about the Context, not logged.
 import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { occurrences, type Occurrence } from '../core/find/find';

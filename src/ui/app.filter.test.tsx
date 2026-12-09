@@ -201,3 +201,33 @@ test('/filter alone shows each filter on or off and the values', async () => {
   expect(frame.replace(/\s+/g, ' ')).toContain('note off, image on · /filter all system');
   expect(frame).not.toContain('✗');
 });
+
+test('f cycles the views while the answer streams: every block, without Tool Calls, without them and Thinking', async () => {
+  const { events } = await ran('echo hi', { hidden: 'default' });
+  const before = events().length;
+  fake.reply({ thinking: ['plan'], chunks: ['Hal'], hang: true });
+  await write('next');
+  let frame = await frameMatching(ui, f => /Assistant\s+Hal/.test(f));
+  expect(frame).toContain('hidden: tool-calls');
+  await press('f');
+  frame = await frameMatching(ui, f => f.includes('hidden: thinking tool-calls'));
+  expect(frame).not.toMatch(/Thinking|Tool (Call|Result)/);
+  await press('f');
+  frame = await frameMatching(ui, f => !f.includes('hidden:'));
+  expect(frame).toMatch(/Tool Call/);
+  expect(frame).toMatch(/Thinking/);
+  await press('f');
+  await frameMatching(ui, f => f.includes('hidden: tool-calls'));
+  await escape();
+  await escape();
+  await frameMatching(ui, f => f.includes('⚠ cut off'));
+  expect(events().slice(before).filter(e => e.type !== 'BlockAdded' && e.type !== 'RequestSent' && e.type !== 'ResponseReceived')).toEqual([]);
+});
+
+test('from Kind Filters set otherwise, f shows every block', async () => {
+  await withUsers('one');
+  await write('/filter user');
+  await frameMatching(ui, f => f.includes('hidden: user'));
+  await press('f');
+  await frameMatching(ui, f => !f.includes('hidden:'));
+});

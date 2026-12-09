@@ -26,6 +26,9 @@ export const FILTERS: readonly Filter[] = [
   { name: 'image', kinds: ['Image'] },
 ];
 
+// The views `f` cycles through, by the Kind Filters each hides: every block, without Tool Calls, without them and Thinking.
+export const VIEWS: readonly (readonly string[])[] = [[], ['tool-calls'], ['thinking', 'tool-calls']];
+
 export type Selection = ReturnType<typeof createSelection>;
 
 export function createSelection(k: Kernel, hiddenAtStart: readonly string[]) {
@@ -115,14 +118,23 @@ export function createSelection(k: Kernel, hiddenAtStart: readonly string[]) {
     if (name.toLowerCase() === 'all') setHidden([]);
     else if (!chosen) return setStatus({ text: `unknown filter ${name}: ${values}`, tone: 'error' });
     else setHidden(hidden().includes(chosen) ? hidden().filter(f => f !== chosen) : FILTERS.filter(f => f === chosen || hidden().includes(f)));
-    setMarked(new Set([...marked()].filter(id => shown().includes(id))));
+    unmarkHidden();
   }
+  // `f`: the next view after the current one; from Kind Filters set otherwise, every block.
+  function cycleView() {
+    const names = hidden().map(f => f.name).join(' ');
+    const at = VIEWS.findIndex(v => v.join(' ') === names);
+    const next = at < 0 ? VIEWS[0]! : VIEWS[(at + 1) % VIEWS.length]!;
+    setHidden(FILTERS.filter(f => next.includes(f.name)));
+    unmarkHidden();
+  }
+  const unmarkHidden = () => setMarked(new Set([...marked()].filter(id => shown().includes(id))));
 
   return {
     live, rows, shown, passes, hides, hiding,
     selected, setSelected, selectedBlock, select, reselect, selectAt, keepSelection, follow,
     // The selection follows the loop again.
     release: () => void (reading = false),
-    marked, setMarked, hidden, setHidden, filterBy,
+    marked, setMarked, hidden, setHidden, filterBy, cycleView,
   };
 }

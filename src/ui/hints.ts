@@ -38,7 +38,7 @@ function busyKeys(gate: Screen): Hint[] | null {
   const step = gate.running() ? 'kill' : gate.streaming() || gate.policing() ? 'abort' : null;
   // A running Background Process is killed while busy too.
   const kill: Hint[] = gate.killable() && !gate.marked().size ? [['k', 'kill']] : [];
-  return step && [['esc', gate.stopping() ? step : 'stop after'], ...kill, ...LOOK_KEYS];
+  return step && [['esc', gate.stopping() ? step : 'stop after'], ...kill, ['f', 'filter'], ...LOOK_KEYS];
 }
 function modeKeys(gate: Screen, mode: KeyMode): Hint[] {
   const own = mode === 'input' && gate.busy() ? DRAFT_WAITS : (MODE_KEYS[mode] ?? busyKeys(gate));
