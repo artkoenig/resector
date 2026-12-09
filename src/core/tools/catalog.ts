@@ -8,10 +8,11 @@ const CATALOG: ToolDefinition[] = [
     name: 'bash',
     description:
       'Run a shell command in the project root. Returns combined stdout/stderr and the exit code. ' +
-      'With background: true it keeps running (e.g. a server): returns its first output, pid and log file after a few seconds.',
+      'With background: true it keeps running: returns its first output, pid and log file after a few seconds. Use it only for processes that do not end by themselves (servers, watchers); ' +
+      'run commands whose result you need (builds, tests, installs) without it, even when they take long.',
     parameters: {
       type: 'object',
-      properties: { command: { type: 'string' }, background: { type: 'boolean', description: 'keep it running after the call; ends with the session' } },
+      properties: { command: { type: 'string' }, background: { type: 'boolean', description: 'only for processes that do not end by themselves (servers, watchers); ends with the session' } },
       required: ['command'],
     },
   },

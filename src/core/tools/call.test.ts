@@ -59,8 +59,8 @@ test('the result is the output, then how the run ended', () => {
 });
 
 test('a result whose leftover processes were killed says so before how it ended', () => {
-  expect(resultText({ output: 'a\n', exit: 0, stopped: null, leftover: true }, 120)).toBe('a\n[processes it left running were killed; start long-running ones with background: true]\n[exit 0]');
-  expect(resultText({ output: '', exit: 0, stopped: null, leftover: true }, 120)).toBe('[processes it left running were killed; start long-running ones with background: true]\n[exit 0]');
+  expect(resultText({ output: 'a\n', exit: 0, stopped: null, leftover: true }, 120)).toBe('a\n[processes it left running were killed; start servers and other processes that keep running with background: true]\n[exit 0]');
+  expect(resultText({ output: '', exit: 0, stopped: null, leftover: true }, 120)).toBe('[processes it left running were killed; start servers and other processes that keep running with background: true]\n[exit 0]');
 });
 
 test('a Background Process still running: its last 20 lines, then its pid, log, how to stop it and that a Note tells its end', () => {

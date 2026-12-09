@@ -63,7 +63,7 @@ export function resultText({ output, exit, stopped, leftover, background }: RunR
     return [last, `[running in the background: ${where} · a Note tells you when it ends; no need to poll]`].filter(Boolean).join('\n');
   }
   const end = stopped === 'killed' ? '[killed]' : stopped === 'timeout' ? `[timeout after ${timeout} s]` : `[exit ${exit}]`;
-  const lines = [output.trimEnd(), leftover ? '[processes it left running were killed; start long-running ones with background: true]' : '', end];
+  const lines = [output.trimEnd(), leftover ? '[processes it left running were killed; start servers and other processes that keep running with background: true]' : '', end];
   return lines.filter(Boolean).join('\n');
 }
 
