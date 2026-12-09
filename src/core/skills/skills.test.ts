@@ -1,6 +1,6 @@
 // Tests for the Skill: parsing a SKILL.md, its name, the Skills note, and looking one up.
-import { expect, test } from 'bun:test';
-import { parseSkill, skillName, skillOf, skillsNote, skillsToLoad, skillContent, type Skill } from './skills';
+import { describe, expect, test } from 'bun:test';
+import { linkSkillFiles, parseSkill, skillName, skillOf, skillsNote, skillsToLoad, skillContent, type Skill } from './skills';
 
 test('a SKILL.md with frontmatter yields its name, description and body', () => {
   const s = parseSkill('---\nname: refactor\ndescription: Refactor safely\n---\n\n# Refactor\nDo it step by step.\n', '~/proj/.claude/skills/refactor/SKILL.md');
@@ -120,4 +120,21 @@ test('a block scalar keeps its blank lines and ends at the next key, trailing bl
   const s = parseSkill('---\ndescription: |  \n  one\n\n  two\n\nname: a\n---\n', '~/s/x/SKILL.md');
   expect(s.description).toBe('one\n\ntwo');
   expect(s.name).toBe('a');
+});
+
+describe('linkSkillFiles', () => {
+  const exists = (path: string) => ['guidelines/x.md', 'examples/', 'examples/t', '../other/y.md'].includes(path);
+
+  test('a path in inline code that is in the skill folder becomes a link under the folder', () => {
+    expect(linkSkillFiles('read `guidelines/x.md` and `examples/`', '~/s/a', exists)).toBe('read [`guidelines/x.md`](~/s/a/guidelines/x.md) and [`examples/`](~/s/a/examples/)');
+  });
+
+  test('a relative link target in the skill folder starts there, also one above it', () => {
+    expect(linkSkillFiles('[X](guidelines/x.md#part) [Y](<../other/y.md> "y")', '~/s/a', exists)).toBe('[X](~/s/a/guidelines/x.md#part) [Y](~/s/other/y.md "y")');
+  });
+
+  test('paths that are not there, no paths, URLs and fenced code stay as written', () => {
+    const text = '`guidelines/missing.md` `.qnt` `bun test` [u](https://x.org) [h](#h)\n```\n`guidelines/x.md`\n```';
+    expect(linkSkillFiles(text, '~/s/a', exists)).toBe(text);
+  });
 });

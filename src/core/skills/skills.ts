@@ -2,7 +2,7 @@
 // in the Skills note; body is the SKILL.md without its frontmatter, loaded into the Context as a Note by `skill` or /skill.
 // requires: names of other skills this one depends on; they auto-load when this skill is loaded.
 // files: additional .md files in the skill folder, read alongside the body when the skill is loaded.
-import { basename, dirname } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 export type SkillFile = { name: string; content: string };
 export type Skill = { name: string; description: string; file: string; body: string; requires: string[]; files: SkillFile[] };
@@ -55,6 +55,27 @@ export function skillContent(skill: Skill): string {
   const folder = dirname(skill.file);
   const included = skill.files.length ? `\nIncluded below, do not read again: ${skill.files.map(f => f.name).join(', ')}` : '';
   return [`[${skill.file}]\nSkill directory: ${folder}${included}\n\n${skill.body}`, ...skill.files.map(f => `[${folder}/${f.name}]\n${f.content}`)].join('\n\n---\n\n');
+}
+
+// Fenced code and inline code, or a Markdown link: [label](target "title") or [label](<target>).
+const CODE_OR_LINK = /(^```[\s\S]*?^```[ \t]*$)|`([^`\n]*)`|(!?\[[^\]\n]*\])\((<[^>\n]*>|[^)\s]*)((?:\s+"[^"\n]*")?)\)/gm;
+// Inline code that may be a path: with a slash or a file extension, nothing else (no spaces, no call).
+const PATH_LIKE = /^(?:[\w.~@+-]*\/)+[\w.@+-]*$|^[\w@+-][\w.@+-]*\.[a-z]\w*$/i;
+// A link target that is no relative path: a scheme, an anchor, absolute or under the home folder.
+const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|#|~)/i;
+
+// A skill's text with the paths it names relative to its folder (`guidelines/x.md` in inline code or as a link target)
+// as links to `folder/path`: bash runs in the project root, where a model would not find them. exists: whether such a
+// relative path is in the skill folder; fenced code and paths that are not there stay as written.
+export function linkSkillFiles(text: string, folder: string, exists: (path: string) => boolean): string {
+  if (!text.includes('`') && !text.includes('](')) return text;
+  const there = (path: string) => !!path && !isAbsolute(path) && !NOT_RELATIVE.test(path) && exists(path.replace(/#.*$/, ''));
+  return text.replace(CODE_OR_LINK, (whole, fence: string | undefined, code: string | undefined, label: string, target: string, title: string) => {
+    if (fence !== undefined) return whole;
+    if (code !== undefined) return PATH_LIKE.test(code) && there(code) ? `[\`${code}\`](${join(folder, code)})` : whole;
+    const bare = target.startsWith('<') ? target.slice(1, -1) : target;
+    return there(bare) ? `${label}(${join(folder, bare)}${title})` : whole;
+  });
 }
 
 // The Skills note: one line per skill, the metadata the model sees without loading any body.

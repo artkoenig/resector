@@ -51,3 +51,15 @@ test('a skill folder may be a link', () => {
   symlinkSync(join(elsewhere, '.claude', 'skills', 'linked'), join(root, '.claude', 'skills', 'linked'));
   expect(discoverSkills(root, root).map(s => s.name)).toEqual(['linked']);
 });
+
+test('a path the skill names in its folder becomes a link under the folder; a missing one stays', () => {
+  const root = mkdtempSync(join(tmpdir(), 'resector-skills-'));
+  const dir = join(root, '.claude', 'skills', 'a');
+  mkdirSync(join(dir, 'guidelines'), { recursive: true });
+  writeFileSync(join(dir, 'SKILL.md'), 'Read `guidelines/x.md`, not `guidelines/y.md`.\n');
+  writeFileSync(join(dir, 'guidelines', 'x.md'), 'X');
+  writeFileSync(join(dir, 'more.md'), 'See [x](guidelines/x.md).\n');
+  const [skill] = discoverSkills(root, root);
+  expect(skill!.body).toBe('Read [`guidelines/x.md`](~/.claude/skills/a/guidelines/x.md), not `guidelines/y.md`.');
+  expect(skill!.files).toEqual([{ name: 'more.md', content: 'See [x](~/.claude/skills/a/guidelines/x.md).' }]);
+});
