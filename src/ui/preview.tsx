@@ -8,6 +8,7 @@ import { quoted, sessionRules, type Action, type Verdict } from '../core/approva
 import type { Kind, Tool } from '../core/log/events';
 import type { Reviewed } from '../gate/review';
 import { parseReference } from '../core/notes/files';
+import { fileLinks } from './links';
 import { drawMermaid } from './mermaid';
 import { ACCENT, BG, BORDER, FAINT, KIND_COLOR, MUTED, TEXT, TONE } from './theme';
 
@@ -65,8 +66,8 @@ const createStyle = (renderer: CliRenderer) =>
     'punctuation.special': { fg: ACCENT },
   }, renderer.nativeScene);
 
-// What the preview shows of a block; file: a Note's source file, live: still streaming.
-export type Shown = { kind: Kind; content: string; tool?: Tool; file?: string; live: boolean };
+// What the preview shows of a block; file: a Note's source file, live: still streaming; root: relative link targets start there.
+export type Shown = { kind: Kind; content: string; tool?: Tool; file?: string; live: boolean; root: string };
 
 // A file Note starts with its `[reference]` line; a range is numbered line by line and stays plain.
 function fileContent(file: string, content: string): { head: string; body: string; filetype?: string } {
@@ -103,19 +104,21 @@ export function Preview(props: { shown: Shown }) {
         <Content content={s().content} filetype="bash" live={s().live} />
       </Match>
       <Match when={s().kind === 'User' || s().kind === 'Assistant' || s().kind === 'Note' || s().kind === 'System'}>
-        <Content content={s().content} filetype="markdown" live={s().live} />
+        <Content content={s().content} filetype="markdown" live={s().live} root={s().root} />
       </Match>
     </Switch>
   );
 }
 
 // While live, plain text: re-parsing and highlighting on every token makes the preview flicker.
-function Content(props: { content: string; filetype: string | undefined; live: boolean }) {
+// root: Markdown links point there as file:// URLs, only where the terminal shows links; elsewhere the target stays readable as written.
+function Content(props: { content: string; filetype: string | undefined; live: boolean; root?: string }) {
   const renderer = useRenderer();
+  const markdown = () => (props.root && renderer.capabilities?.hyperlinks ? fileLinks(props.content, props.root) : props.content);
   return (
     <Switch fallback={<text fg={MUTED}>{props.content}</text>}>
       <Match when={!props.live && props.filetype === 'markdown'}>
-        <markdown content={drawMermaid(props.content)} syntaxStyle={syntax(renderer)} fg={MUTED} conceal tableOptions={{ widthMode: 'content', borderColor: BORDER }} />
+        <markdown content={drawMermaid(markdown())} syntaxStyle={syntax(renderer)} fg={MUTED} conceal tableOptions={{ widthMode: 'content', borderColor: BORDER }} />
       </Match>
       <Match when={!props.live && props.filetype}>
         {(ft: () => string) => <code content={props.content} filetype={ft()} syntaxStyle={syntax(renderer)} fg={MUTED} wrapMode="word" />}
