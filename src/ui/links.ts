@@ -18,16 +18,20 @@ export function fileLinks(markdown: string, root: string, exists: (path: string)
   // A skill names its files under the home folder as `~/…`.
   const full = (path: string) => (path.startsWith('~/') ? join(home, path.slice(2)) : isAbsolute(path) ? path : resolve(root, path));
   const url = (path: string) => pathToFileURL(full(path)).href;
-  return markdown.replace(CODE_OR_LINK, (whole, code: string | undefined, label: string, target: string, title: string) => {
-    if (code !== undefined) {
-      const path = PATH_LIKE.exec(code)?.[1];
-      return path && exists(full(path)) ? `[${code}](${url(path)})` : whole;
-    }
+  // Inline code naming an existing file links to it; fenced code stays.
+  const codeLink = (code: string) => {
+    const path = PATH_LIKE.exec(code)?.[1];
+    return path && exists(full(path)) ? `[${code}](${url(path)})` : code;
+  };
+  const link = (whole: string, label: string, target: string, title: string) => {
     const bare = target.startsWith('<') ? target.slice(1, -1) : target;
     if (!bare || SCHEME.test(bare)) return whole;
     if (bare.startsWith('#')) return label.startsWith('!') ? whole : label.slice(1, -1);
     return `${label}(${url(decode(bare.replace(/#.*$/, '').replace(/:\d+(?::\d+)?$/, '')))}${title})`;
-  });
+  };
+  return markdown.replace(CODE_OR_LINK, (whole, code: string | undefined, label: string, target: string, title: string) =>
+    code === undefined ? link(whole, label, target, title) : codeLink(code),
+  );
 }
 
 function decode(path: string) {
