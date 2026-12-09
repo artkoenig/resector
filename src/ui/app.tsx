@@ -255,7 +255,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   const logOf = (row: Row) => (polled(), row.kind === 'Tool Result' && !row.live ? gate.backgroundLog(row.id) : null);
   const shown = (row: Row): Shown => {
     const block = blockOf(row);
-    return { kind: row.kind, content: logOf(row)?.text.replace(/\n$/, '') ?? row.content, tool: block?.tool, file: block?.file, live: row.live };
+    return { kind: row.kind, content: logOf(row)?.text.replace(/\n$/, '') ?? row.content, tool: block?.tool, file: block?.file, live: row.live, root: props.approval.root };
   };
   const selectedRow = () => rows().find(r => isSelected(gate, r));
   // Copy on select: the text selected with the mouse goes to the clipboard on release.
