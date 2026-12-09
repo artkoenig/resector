@@ -75,7 +75,7 @@ function errored({ window, used, blocks }: PolicyContext): PolicyOperation[] {
 // One with an opening tag only was cut off: no summary yet.
 function answersError(blocks: PolicyBlock[], i: number): boolean {
   const before = blocks.slice(0, i).findLast(b => b.kind !== 'Thinking');
-  return before?.kind === 'Tool Result' && before.content === ERROR && !blocks[i]!.content.includes('<summary>') && blocks[i]!.content.trim() !== '';
+  return before?.content === ERROR && !blocks[i]!.content.includes('<summary>') && blocks[i]!.content.trim() !== '';
 }
 
 const isIntro = (b: PolicyBlock) => b.origin === 'policy' && b.content === INTRO;

@@ -160,6 +160,8 @@ test('an answer to the error is the summary without its tags too; one to anythin
   ]);
   expect(answering('## Task\nfix x', 'Thinking')[0]).toEqual({ op: 'note', after: 7, content: `${HANDOVER}\n\n## Task\nfix x` });
   expect(answering('<summary>half')).toEqual([]);
+  expect(answering(' \n')).toEqual([]);
+  expect(summaryReset({ window: 99, used: 10, blocks: blocks(['Assistant', { content: '## Task' }]) })).toEqual([]);
   expect(summaryReset({ window: 99, used: 10, blocks: blocks('System', intro, 'User', 'Tool Call', 'Tool Result', ['Assistant', { content: '## Task' }]) })).toEqual([]);
 });
 
