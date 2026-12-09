@@ -3,6 +3,7 @@ import * as compaction from '../core/compaction/compaction';
 import { fold } from '../core/log/fold';
 import { renderPrefixes, type Request } from '../core/render/native';
 import { errorText, formatTokens } from './text';
+import { perFrame } from './frame';
 import type { Kernel } from './kernel';
 import type { Editor } from './ports';
 import type { Compaction, Compactor, Live, Review, Status, View } from './types';
@@ -71,8 +72,14 @@ export function createCompaction(k: Kernel, sel: View, deps: { editor: Editor; i
     if (abort.signal.aborted) return aborted();
     update({ attempt: c.attempt + 1, instruction: instructionOf(draft), text: '', after: null });
     sel.setSelected(nextId());
-    const onDelta = (d: string) => update({ text: compacting()!.text + d });
-    const result = await c.backend.chat(request, { signal: abort.signal, onDelta, maxTokens });
+    // The proposal as it streams, shown once a frame.
+    let text = '';
+    const frame = perFrame(() => update({ text }));
+    const onDelta = (d: string) => {
+      text += d;
+      frame.schedule();
+    };
+    const result = await c.backend.chat(request, { signal: abort.signal, onDelta, maxTokens }).finally(frame.flush);
     if (result.finish === 'aborted') return aborted();
     update({ phase: 'review', abort: null });
     if (result.finish === 'length') setStatus({ text: '⚠ proposal cut off at max_tokens', tone: 'warn' });
