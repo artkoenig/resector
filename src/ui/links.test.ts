@@ -15,6 +15,10 @@ describe('fileLinks', () => {
     expect(fileLinks('[a](/etc/hosts "hosts") [b](<my file.md>)', '/p')).toBe('[a](file:///etc/hosts "hosts") [b](file:///p/my%20file.md)');
   });
 
+  test('a path under the home folder starts there', () => {
+    expect(fileLinks('[x](~/s/a/x.md)', '/p', () => false, '/home/me')).toBe('[x](file:///home/me/s/a/x.md)');
+  });
+
   test('URLs with a scheme stay', () => {
     const text = '[a](https://x.org) [b](mailto:a@b.c) [c](file:///x)';
     expect(fileLinks(text, '/p')).toBe(text);
@@ -26,6 +30,18 @@ describe('fileLinks', () => {
 
   test('links in code stay as written', () => {
     const text = '`[a](b.ts)`\n```\n[c](d.ts)\n```';
-    expect(fileLinks(text, '/p')).toBe(text);
+    expect(fileLinks(text, '/p', () => true)).toBe(text);
+  });
+
+  test('inline code naming an existing file becomes a link to it', () => {
+    const exists = (path: string) => path === '/p/guidelines/from-requirements.md' || path === '/p/src/a.ts';
+    expect(fileLinks('see `guidelines/from-requirements.md` and `src/a.ts:42`', '/p', exists)).toBe(
+      'see [`guidelines/from-requirements.md`](file:///p/guidelines/from-requirements.md) and [`src/a.ts:42`](file:///p/src/a.ts)',
+    );
+  });
+
+  test('inline code that is no existing file stays', () => {
+    const text = '`guidelines/missing.md` `skill.files` `bun test` `x`';
+    expect(fileLinks(text, '/p', () => false)).toBe(text);
   });
 });

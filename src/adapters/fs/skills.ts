@@ -1,8 +1,9 @@
 // Skills on disk: SKILL.md folders, read once when a session opens. The project's, then the user's; a name clash
-// lets the project's win. Additional .md files in the folder are read as supplementary content.
-import { readdirSync, readFileSync } from 'node:fs';
+// lets the project's win. Additional .md files in the folder are read as supplementary content. Paths a skill names
+// in its folder become links to them.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseSkill, type Skill, type SkillFile } from '../../core/skills/skills';
+import { linkSkillFiles, parseSkill, type Skill, type SkillFile } from '../../core/skills/skills';
 import { tilde } from './project';
 
 // A directory's entries in a stable order; none if it cannot be read.
@@ -29,7 +30,12 @@ function skillsIn(root: string, home: string): Skill[] {
   return namesIn(dir).flatMap(name => {
     const file = join(dir, name, 'SKILL.md');
     const text = textOf(file);
-    return text === null ? [] : [{ ...parseSkill(text, tilde(file, home)), files: supplementary(join(dir, name)) }];
+    if (text === null) return [];
+    // Paths the skill names in its folder become links to them, under the folder as the model sees it (~/…).
+    const folder = join(dir, name);
+    const link = (s: string) => linkSkillFiles(s, tilde(folder, home), path => existsSync(join(folder, path)));
+    const skill = parseSkill(text, tilde(file, home));
+    return [{ ...skill, body: link(skill.body), files: supplementary(folder).map(f => ({ ...f, content: link(f.content) })) }];
   });
 }
 

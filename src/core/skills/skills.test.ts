@@ -1,6 +1,6 @@
 // Tests for the Skill: parsing a SKILL.md, its name, the Skills note, and looking one up.
-import { expect, test } from 'bun:test';
-import { parseSkill, skillName, skillOf, skillsNote, skillsToLoad, skillContent, type Skill } from './skills';
+import { describe, expect, test } from 'bun:test';
+import { linkSkillFiles, parseSkill, skillName, skillOf, skillsNote, skillsToLoad, skillContent, type Skill } from './skills';
 
 test('a SKILL.md with frontmatter yields its name, description and body', () => {
   const s = parseSkill('---\nname: refactor\ndescription: Refactor safely\n---\n\n# Refactor\nDo it step by step.\n', '~/proj/.claude/skills/refactor/SKILL.md');
@@ -120,4 +120,46 @@ test('a block scalar keeps its blank lines and ends at the next key, trailing bl
   const s = parseSkill('---\ndescription: |  \n  one\n\n  two\n\nname: a\n---\n', '~/s/x/SKILL.md');
   expect(s.description).toBe('one\n\ntwo');
   expect(s.name).toBe('a');
+});
+
+describe('linkSkillFiles', () => {
+  const exists = (path: string) => ['guidelines/x.md', 'examples/', 'examples/t', '../other/y.md'].includes(path);
+
+  test('a path in inline code that is in the skill folder becomes a link under the folder', () => {
+    expect(linkSkillFiles('read `guidelines/x.md` and `examples/`', '~/s/a', exists)).toBe('read [`guidelines/x.md`](~/s/a/guidelines/x.md) and [`examples/`](~/s/a/examples/)');
+  });
+
+  test('a relative link target in the skill folder starts there, also one above it', () => {
+    expect(linkSkillFiles('[X](guidelines/x.md#part) [Y](<../other/y.md> "y")', '~/s/a', exists)).toBe('[X](~/s/a/guidelines/x.md#part) [Y](~/s/other/y.md "y")');
+  });
+
+  test('paths that are not there, no paths, URLs and fenced code stay as written', () => {
+    const text = '`guidelines/missing.md` `.qnt` `bun test` [u](https://x.org) [h](#h)\n```\n`guidelines/x.md`\n```';
+    expect(linkSkillFiles(text, '~/s/a', exists)).toBe(text);
+  });
+
+  test('inline code is a path with a slash or a file name with an extension, nothing more', () => {
+    const all = () => true;
+    expect(linkSkillFiles('`notes.qnt` `g/sub/x.md`', '/f', all)).toBe('[`notes.qnt`](/f/notes.qnt) [`g/sub/x.md`](/f/g/sub/x.md)');
+    const text = '`x.md y` `open b.md` `g/x y` `run g/x.md` `/abs/x.md`';
+    expect(linkSkillFiles(text, '/f', all)).toBe(text);
+  });
+
+  test('a link target that is empty, absolute, a URL, an anchor or under the home folder stays', () => {
+    const text = '[a]() [b](/abs/x.md) [c](https://x.org/a.md) [d](#part) [e](~/x.md)';
+    expect(linkSkillFiles(text, '/f', () => true)).toBe(text);
+  });
+
+  test('a link keeps a long label, an angle-bracket target with a space and a title', () => {
+    expect(linkSkillFiles('[the guide](<my guide.md>) [it](guidelines/x.md  "the guide")', '/f', () => true)).toBe(
+      '[the guide](/f/my guide.md) [it](/f/guidelines/x.md  "the guide")',
+    );
+  });
+
+  test('a fence opens and closes only at the start of a line, and ends at its first closing line', () => {
+    expect(linkSkillFiles('a ```\n`guidelines/x.md`\n```', '/f', exists)).toBe('a ```\n[`guidelines/x.md`](/f/guidelines/x.md)\n```');
+    const inner = '```\nsee ```x```\n`guidelines/x.md`\n```';
+    expect(linkSkillFiles(inner, '/f', exists)).toBe(inner);
+    expect(linkSkillFiles('```\na\n```\n`guidelines/x.md`\n```\nb\n```', '/f', exists)).toBe('```\na\n```\n[`guidelines/x.md`](/f/guidelines/x.md)\n```\nb\n```');
+  });
 });

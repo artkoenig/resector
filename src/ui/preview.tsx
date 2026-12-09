@@ -1,4 +1,6 @@
 // The preview's content: Markdown rendered, file snapshots and bash commands highlighted by OpenTUI's tree-sitter.
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { addDefaultParsers, pathToFiletype, SyntaxStyle, TextAttributes, type CliRenderer } from '@opentui/core';
 import { useRenderer } from '@opentui/solid';
 import { For, Match, Show, Switch } from 'solid-js';
@@ -70,16 +72,17 @@ const createStyle = (renderer: CliRenderer) =>
 export type Shown = { kind: Kind; content: string; tool?: Tool; file?: string; live: boolean; root: string };
 
 // A file Note starts with its `[reference]` line; a range is numbered line by line and stays plain.
-function fileContent(file: string, content: string): { head: string; body: string; filetype?: string } {
+// root: links in a Markdown file start at its folder (a skill's `guidelines/x.md`).
+function fileContent(file: string, content: string, root: string): { head: string; body: string; filetype?: string; root: string } {
   const head = `[${file}]`;
   const body = content.startsWith(`${head}\n`) ? content.slice(head.length + 1) : content;
   const { path, from } = parseReference(file);
-  return { head, body, filetype: from === null ? pathToFiletype(path) : undefined };
+  return { head, body, filetype: from === null ? pathToFiletype(path) : undefined, root: dirname(path.startsWith('~/') ? join(homedir(), path.slice(2)) : resolve(root, path)) };
 }
 
 export function Preview(props: { shown: Shown }) {
   const s = () => props.shown;
-  const file = () => (s().file ? fileContent(s().file!, s().content) : undefined);
+  const file = () => (s().file ? fileContent(s().file!, s().content, s().root) : undefined);
   return (
     <Switch fallback={<text fg={MUTED}>{s().content}</text>}>
       {/* Two elements: opentui keeps italic once set on a span. */}
@@ -93,10 +96,10 @@ export function Preview(props: { shown: Shown }) {
         <text fg={MUTED}>{`${s().content}\nimage · sent as it is`}</text>
       </Match>
       <Match when={file()}>
-        {(f: () => { head: string; body: string; filetype?: string }) => (
+        {(f: () => { head: string; body: string; filetype?: string; root: string }) => (
           <box flexDirection="column">
             <text fg={MUTED}>{f().head}</text>
-            <Content content={f().body} filetype={f().filetype} live={false} />
+            <Content content={f().body} filetype={f().filetype} live={false} root={f().root} />
           </box>
         )}
       </Match>
