@@ -58,7 +58,7 @@ export function skillContent(skill: Skill): string {
 }
 
 // Fenced code and inline code, or a Markdown link: [label](target "title") or [label](<target>).
-const CODE_OR_LINK = /(^```[\s\S]*?^```[ \t]*$)|`([^`\n]*)`|(!?\[[^\]\n]*\])\((<[^>\n]*>|[^)\s]*)((?:\s+"[^"\n]*")?)\)/gm;
+const CODE_OR_LINK = /(^```[\s\S]*?^```)|`([^`\n]*)`|(!?\[[^\]\n]*\])\((<[^>\n]*>|[^)\s]*)((?:\s+"[^"\n]*")?)\)/gm;
 // Inline code that may be a path: with a slash or a file extension, nothing else (no spaces, no call).
 const PATH_LIKE = /^(?:[\w.~@+-]*\/)+[\w.@+-]*$|^[\w@+-][\w.@+-]*\.[a-z]\w*$/i;
 // A link target that is no relative path: a scheme, an anchor, absolute or under the home folder.
@@ -68,8 +68,7 @@ const NOT_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|#|~)/i;
 // as links to `folder/path`: bash runs in the project root, where a model would not find them. exists: whether such a
 // relative path is in the skill folder; fenced code and paths that are not there stay as written.
 export function linkSkillFiles(text: string, folder: string, exists: (path: string) => boolean): string {
-  if (!text.includes('`') && !text.includes('](')) return text;
-  const there = (path: string) => !!path && !isAbsolute(path) && !NOT_RELATIVE.test(path) && exists(path.replace(/#.*$/, ''));
+  const there = (path: string) => !!path && !isAbsolute(path) && !NOT_RELATIVE.test(path) && exists(path.split('#')[0]!);
   return text.replace(CODE_OR_LINK, (whole, fence: string | undefined, code: string | undefined, label: string, target: string, title: string) => {
     if (fence !== undefined) return whole;
     if (code !== undefined) return PATH_LIKE.test(code) && there(code) ? `[\`${code}\`](${join(folder, code)})` : whole;
