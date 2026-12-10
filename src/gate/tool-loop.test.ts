@@ -106,7 +106,7 @@ test('Esc again kills a running command: its partial output is kept, the results
 
 test('Esc while the answer streams: it completes, its calls wait, even allowed ones; send runs them', async () => {
   const g = gateWith();
-  g.reply({ content: 'Look', calls: [bash('ls')], delay: 20 });
+  g.reply({ content: 'Look', calls: [bash('ls')], delay: 200 }); // wide enough for a slow runner to see it stream
   g.gate.submit('go');
   await until(() => g.gate.streaming()?.text === 'Look');
   g.gate.abort();
@@ -123,7 +123,7 @@ test('Esc while the answer streams: it completes, its calls wait, even allowed o
 
 test('stopped at a call the rules ask for: send still asks for approval', async () => {
   const g = gateWith();
-  g.reply({ content: 'Look', calls: [bash('touch x.txt')], delay: 20 });
+  g.reply({ content: 'Look', calls: [bash('touch x.txt')], delay: 200 }); // wide enough for a slow runner to see it stream
   g.gate.submit('go');
   await until(() => g.gate.streaming()?.text === 'Look');
   g.gate.abort();
