@@ -53,11 +53,13 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
     suggest.reset();
   };
   const choose = () => {
-    const { draft: completed, run } = suggestion()!;
+    const { draft: completed, run, stay, label } = suggestion()!;
     if (run === null) return editDraft(completed);
     if (gate.busy()) return;
     gate.submit(run);
-    leaveInput();
+    // A switch keeps the menu open: its line now says the new state.
+    if (stay) suggest.keep(label);
+    else leaveInput();
   };
   const suggestionKeys: Record<string, () => void> = {
     up: () => suggest.move(-1),
@@ -172,7 +174,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   const error = () => (status()?.tone === 'error' ? status()!.text : null);
   const footerStatus = () => (error() === null ? status() : null);
   const keyMode = (): KeyMode => (docked.open() ? (docked.peeking() ? 'peek' : dockMode(docked.state()!, docked.typingOwn())) : (phase() ?? mode()));
-  const keys = () => keysOf(gate, suggestion() ? (suggestion()!.run === null ? 'complete' : 'suggest') : keyMode(), error() !== null);
+  const keys = () => keysOf(gate, suggestion() ? (suggestion()!.run === null ? 'complete' : suggestion()!.stay ? 'toggle' : 'suggest') : keyMode(), error() !== null);
   const errorLines = () => (error() === null ? 0 : errorBandLines(error()!, width()) + 1);
   // Lines for block rows and the preview's band: the screen less header band, filter line, column header, Template, error band,
   // suggestions, prompt band and footer. Preview and error band have a blank line above, the prompt band too. Lines never shrink,

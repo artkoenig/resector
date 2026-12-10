@@ -13,7 +13,8 @@ const SHOWN = 8;
 const MATCHES = 200;
 
 // A line above the input: Tab puts `draft` into it; Enter runs `run`, or (null) completes as Tab does.
-export type Suggestion = { label: string; description: string; draft: string; run: string | null };
+// `stay`: a switch (/tools, /filter) – Enter flips it and the menu stays open, so several can be changed in a row.
+export type Suggestion = { label: string; description: string; draft: string; run: string | null; stay?: boolean };
 
 export function createSuggestions(gate: Screen, draft: () => string, mode: () => Mode, files: () => string[]) {
   const [suggested, setSuggested] = createSignal(0);
@@ -29,7 +30,7 @@ export function createSuggestions(gate: Screen, draft: () => string, mode: () =>
     const tool = /^\/tools (\S*)$/.exec(draft());
     if (tool) {
       return TOOL_NAMES.filter(name => name.startsWith(tool[1]!)).map(name => ({
-        label: name, description: gate.toolsOn().includes(name) ? 'on → off' : 'off → on', draft: `/tools ${name}`, run: `/tools ${name}`,
+        label: name, description: gate.toolsOn().includes(name) ? 'on → off' : 'off → on', draft: `/tools ${name}`, run: `/tools ${name}`, stay: true,
       }));
     }
     const value = valueSuggestions(draft());
@@ -45,7 +46,7 @@ export function createSuggestions(gate: Screen, draft: () => string, mode: () =>
     const values = { filter: filterValues, policy: policyValues, thinking: thinkingValues, 'git:branch': branchValues, 'git:worktree': worktreeValues, skill: skillValues }[command]!();
     return values
       .filter(v => v.name.toLowerCase().startsWith(typed!.toLowerCase()))
-      .map(v => ({ label: v.name, description: v.description, draft: `/${command} ${v.name}`, run: `/${command} ${v.name}` }));
+      .map(v => ({ label: v.name, description: v.description, draft: `/${command} ${v.name}`, run: `/${command} ${v.name}`, stay: command === 'filter' }));
   }
   const filterValues = () => [
     ...(gate.hidden().length ? [{ name: 'all', description: 'show all blocks' }] : []),
@@ -84,6 +85,11 @@ export function createSuggestions(gate: Screen, draft: () => string, mode: () =>
     move: (step: number) => setSuggested((suggested() + suggestions().length + step) % suggestions().length),
     // A changed draft starts at the first suggestion.
     reset: () => setSuggested(0),
+    // After a switch the chosen line stays chosen, though `all` came or went above it.
+    keep: (label: string) => {
+      const at = suggestions().findIndex(s => s.label === label);
+      if (at >= 0) setSuggested(at);
+    },
   };
 }
 

@@ -10,7 +10,7 @@ import type { Mode } from './prompt';
 const LOOK_KEYS: Hint[] = [['q', 'quit']];
 
 // Key hints right of the status; they stay visible. An error band adds how to dismiss it.
-export type KeyMode = Mode | 'suggest' | 'complete' | 'question' | 'questions' | 'answer' | 'peek' | Compaction['phase'];
+export type KeyMode = Mode | 'suggest' | 'toggle' | 'complete' | 'question' | 'questions' | 'answer' | 'peek' | Compaction['phase'];
 // The dock's keys: tabs only with several questions or a `multiple` one.
 export const dockMode = (s: DockState, typingOwn: boolean): KeyMode => (typingOwn ? 'answer' : dock.direct(s) ? 'question' : 'questions');
 export function keysOf(gate: Screen, mode: KeyMode, error: boolean): Hint[] {
@@ -23,6 +23,7 @@ const MODE_KEYS: Partial<Record<KeyMode, Hint[]>> = {
   review: [['enter', 'accept'], ['x', 'discard'], ['i', 'instruction'], ['e', 'edit'], ...LOOK_KEYS],
   instruction: [['enter', 'compact'], ['tab', 'default'], ['esc', 'back']],
   suggest: [['↑↓', 'choose'], ['tab', 'complete'], ['enter', 'run'], ['esc', 'back']],
+  toggle: [['↑↓', 'choose'], ['enter', 'switch'], ['tab', 'complete'], ['esc', 'done']],
   complete: [['↑↓', 'choose'], ['tab/enter', 'complete'], ['esc', 'back']],
   input: [['enter', 'send'], ['tab/esc', 'back']],
   find: [['enter', 'next'], ['shift+enter', 'previous'], ['esc', 'close']],

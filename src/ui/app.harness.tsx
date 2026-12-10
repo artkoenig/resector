@@ -117,6 +117,13 @@ export async function write(text: string) {
   ui.mockInput.pressEnter();
 }
 
+// Switches a tool or Kind Filter by its menu (/tools, /filter); Esc then closes the menu, which stays open after Enter.
+export async function toggle(text: string) {
+  await write(text);
+  await ui.flush();
+  await escape();
+}
+
 // User blocks not yet sent, the last one selected.
 export async function withUsers(...texts: string[]) {
   const started = await start({ users: texts });

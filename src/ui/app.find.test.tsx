@@ -1,7 +1,7 @@
 // UI tests: Find (s) – jump to the blocks whose text contains a term.
 import { expect, test } from 'bun:test';
 import { frameMatching } from '../../test/frames';
-import { escape, press, previewed, start, ui, useHarness, withUsers, write } from './app.harness';
+import { escape, press, previewed, start, ui, useHarness, withUsers, write, toggle } from './app.harness';
 
 useHarness();
 
@@ -41,7 +41,7 @@ test('a term found nowhere: no match, the selection stays', async () => {
 
 test('occurrences in blocks a Kind Filter hides are counted apart, never jumped to', async () => {
   await withUsers('zebra one', 'two');
-  await write('/filter user');
+  await toggle('/filter user');
   await frameMatching(ui, f => f.includes('hidden: user'));
   await find('zebra');
   await frameMatching(ui, f => f.includes('no match · 1 hidden'));
