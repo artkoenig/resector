@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { frameMatching } from '../../test/frames';
 import type { Tool } from '../core/log/events';
-import { bash, fake, line, messages, press, type Sent, start, ui, until, useHarness, withUsers, write } from './app.harness';
+import { bash, escape, fake, line, messages, press, type Sent, start, ui, until, useHarness, withUsers, write, toggle } from './app.harness';
 
 useHarness();
 
@@ -95,25 +95,45 @@ test('Tab completes a command; /rename sets the session title, empty resets it',
   expect(events().at(-1)).toEqual({ type: 'SessionRenamed', title: '' });
 });
 
-test('/tools completes the tool names and switches one off and on; off, it is not sent', async () => {
+test('/tools completes the tool names and switches one off and on, the menu staying open; off, it is not sent', async () => {
   const { events } = await start();
   ui.mockInput.pressTab();
   await ui.flush();
   await ui.mockInput.typeText('/tools b');
   let frame = await frameMatching(ui, f => /^ {2}bash\s+on → off/m.test(f));
   ui.mockInput.pressEnter();
-  frame = await frameMatching(ui, f => f.includes('bash off · u = undo'));
+  frame = await frameMatching(ui, f => /^ {2}bash\s+off → on/m.test(f));
   expect(line(frame, /Tools/)).toMatch(/2\s+Tools\s+no tools/);
   expect(events().at(-1)).toMatchObject({ type: 'Edit', id: 2, content: '[]', by: 'user' });
+  await escape();
+  frame = await frameMatching(ui, f => !/^ {2}bash\s+\S+ → /m.test(f));
   fake.reply({ chunks: ['ok'] });
   await write('hi');
   await frameMatching(ui, f => f.includes('answer complete'));
   expect((fake.chatRequests[0] as Sent).tools).toBeUndefined();
-  await write('/tools bash');
-  frame = await frameMatching(ui, f => f.includes('bash on · u = undo'));
+  await toggle('/tools bash');
+  frame = await frameMatching(ui, f => f.includes('bash on · u = undo') && !/^ {2}bash\s+\S+ → /m.test(f));
   expect(line(frame, /Tools/)).toMatch(/2\s+Tools\s+bash/);
   await write('/tools');
   await frameMatching(ui, f => f.includes('tools: bash · /tools <tool> switches one'));
   await write('/tools python');
   await frameMatching(ui, f => f.includes('unknown tool python – bash websearch'));
+});
+
+test('in the /tools menu Enter switches several tools in a row; Esc closes it', async () => {
+  const { events } = await start();
+  ui.mockInput.pressTab();
+  await ui.flush();
+  await ui.mockInput.typeText('/tools ');
+  let frame = await frameMatching(ui, f => /^ {2}bash\s+on → off/m.test(f) && /^ {2}websearch\s+off → on/m.test(f));
+  expect(frame).toContain('enter switch');
+  ui.mockInput.pressEnter();
+  await frameMatching(ui, f => /^ {2}bash\s+off → on/m.test(f));
+  ui.mockInput.pressArrow('down');
+  await ui.flush();
+  ui.mockInput.pressEnter();
+  await frameMatching(ui, f => /^ {2}websearch\s+on → off/m.test(f));
+  expect(events().filter(e => e.type === 'Edit').map(e => e.content)).toEqual(['[]', expect.stringContaining('"websearch"')]);
+  await escape();
+  await frameMatching(ui, f => !/^ {2}websearch\s+\S+ → /m.test(f));
 });

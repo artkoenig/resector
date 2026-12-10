@@ -5,7 +5,7 @@ import { frameMatching } from '../../test/frames';
 import { toolsWith } from '../core/tools/catalog';
 import { TOOLS } from '../core/tools/catalog';
 import type { Tool } from '../core/log/events';
-import { bash, escape, fake, fixture, line, press, previewed, project, type Sent, start, ui, useHarness, write } from './app.harness';
+import { bash, escape, fake, fixture, line, press, previewed, project, type Sent, start, ui, useHarness, write, toggle } from './app.harness';
 
 useHarness();
 
@@ -289,7 +289,7 @@ test('a deny rule for question takes it out of the Tools Block; a call anyway is
   expect(events().filter(e => e.kind === 'Tool Result')).toEqual([
     { type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', content: 'denied by rule', call: 4 },
   ]);
-  await write('/tools question');
+  await toggle('/tools question');
   await frameMatching(ui, f => f.includes('question is denied by rule'));
 });
 
