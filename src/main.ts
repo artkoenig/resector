@@ -16,7 +16,7 @@ type ExportLog = (ref: SessionRef) => string;
 
 const USAGE =
   'usage: resector [-c [id]] | resector -p <prompt> [options] | resector --export-fixture [id] | resector --version\n' +
-  'options with -p: -m <profile> --policy <name|off> --thinking <off|on|level> --tools <list|none> --show <list|all> --max-turns <n> -w --no-worktree --[no-]auto-approve\n';
+  'options with -p: -m <profile> --policy <name|off> --thinking <off|on|level> --tools <list|none> --show <list|all> --max-turns <n> --system-prompt <text> -w --no-worktree --[no-]auto-approve\n';
 // The flags of a Headless Run: allowed only with -p.
 const RUN_OPTIONS = {
   model: { type: 'string', short: 'm' },
@@ -25,6 +25,7 @@ const RUN_OPTIONS = {
   tools: { type: 'string' },
   show: { type: 'string' },
   'max-turns': { type: 'string' },
+  'system-prompt': { type: 'string' },
   worktree: { type: 'boolean', short: 'w' },
   'no-worktree': { type: 'boolean' },
   'auto-approve': { type: 'boolean' },
@@ -73,7 +74,8 @@ function runFlags(values: Values): Flags | null {
     maxTurns: values['max-turns'] === undefined ? undefined : Number(values['max-turns']),
   });
   const switches = switchFlags(values);
-  return parsed.success && switches ? { ...parsed.data, ...switches } : null;
+  const systemPrompt = values['system-prompt'];
+  return parsed.success && switches ? { ...parsed.data, ...switches, ...(systemPrompt !== undefined && { systemPrompt }) } : null;
 }
 
 // Auto-approve and the worktree as the flags switch them, left to the config when neither is given; null for both.

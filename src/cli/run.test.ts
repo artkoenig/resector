@@ -137,6 +137,13 @@ test('a flag beats the headless config section', async () => {
   expect(tools).toEqual([['bash'], undefined]);
 });
 
+test('--system-prompt replaces the profile\'s System prompt', async () => {
+  const p = project();
+  reply({ chunks: ['ok'] });
+  expect((await resectorHere(p, ['-p', 'hi', '--system-prompt', 'Answer in one word.'])).code).toBe(0);
+  expect((fake.chatRequests[0] as { messages: { role: string; content: unknown }[] }).messages[0]).toEqual({ role: 'system', content: 'Answer in one word.' });
+});
+
 test('an unknown profile is a usage error naming the valid ones', async () => {
   const p = project();
   expect(await resectorHere(p, ['-p', 'hi', '-m', 'big'])).toEqual({ out: '', err: 'resector: unknown profile big (profiles: local)\n', code: 2 });
