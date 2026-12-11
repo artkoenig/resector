@@ -65,7 +65,7 @@ export function createShow(kinds: Shown[], color: boolean) {
   }
 
   // Errors end the run: the closing lines say them.
-  const status = (s: Status) => (on.size && s.tone !== 'error' ? lines(dim(`· ${s.text}`)) : '');
+  const status = (s: Status) => (on.size && s.tone !== 'error' ? lines(dim(`· ${[s.text, s.speed].filter(Boolean).join(' · ')}`)) : '');
 
   return { event, thinking, end, status };
 }

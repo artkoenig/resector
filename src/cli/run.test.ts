@@ -306,7 +306,8 @@ test('a Subagent runs on the configured profile', async () => {
 }, 20_000);
 
 test('a Subagent stopped at the session\'s end still kills what ignores SIGTERM', async () => {
-  const p = project({ bash: { backgroundWait: 0.3 } });
+  // Its turns used up, the parent does not wait for the Subagent.
+  const p = project({ bash: { backgroundWait: 0.3 }, headless: { maxTurns: 2 } });
   writeFileSync(join(p.dir, 'serve.sh'), "trap '' TERM; echo $$ > server.pid; while :; do sleep 0.05; done\n");
   // The parent goes on once the Subagent's server runs past its wait, then ends.
   reply({ calls: [{ name: 'subagent', arguments: JSON.stringify({ prompt: 'serve' }) }, { name: 'bash', arguments: JSON.stringify({ command: 'until [ -s server.pid ]; do sleep 0.1; done; sleep 1.5' }) }] });

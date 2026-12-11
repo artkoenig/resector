@@ -25,7 +25,8 @@ test('without the server\'s timing, a complete answer tells the speed measured: 
   g.reply({ content: 'Hello', usage: { prompt_tokens: 24, completion_tokens: 61 }, delay: 600 });
   g.gate.submit('hi');
   await settled(g.gate);
-  const speed = Number(g.gate.status()?.text.match(/^answer complete · (\d+(?:\.\d)?) tok\/s$/)?.[1]);
+  expect(g.gate.status()?.text).toBe('answer complete');
+  const speed = Number(g.gate.status()?.speed?.match(/^(\d+(?:\.\d)?) tok\/s$/)?.[1]);
   expect(speed).toBeGreaterThan(80);
   expect(speed).toBeLessThanOrEqual(100);
 });
@@ -35,7 +36,7 @@ test('a complete answer tells the speed the server measured: generation, prompt 
   g.reply({ content: 'Hello', speed: { firstToken: 1234, prompt: 851.4, generation: 42.34 } });
   g.gate.submit('hi');
   await settled(g.gate);
-  expect(g.gate.status()?.text).toBe('answer complete · 42.3 tok/s · prompt 851 tok/s · first token 1.2s');
+  expect(g.gate.status()).toMatchObject({ text: 'answer complete', speed: '42.3 tok/s · prompt 851 tok/s · first token 1.2s' });
 });
 
 test('every request sends max_tokens = window − Context: no answer reserve', async () => {

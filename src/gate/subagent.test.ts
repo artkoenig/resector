@@ -15,7 +15,7 @@ test('an allowed subagent call starts one with the prompt as it is; its result s
   expect(g.ran).toEqual([]);
   expect(g.events.filter(e => e.type === 'BlockAdded' && e.id >= 4 || e.type === 'BackgroundStarted').slice(0, 3)).toEqual([
     { type: 'BlockAdded', id: 4, kind: 'Tool Call', origin: 'model', tool: 'subagent', content: PROMPT },
-    { type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', content: '[Subagent started: pid 4343 · log /home/background/4343.log · stop: kill -- -4343]', call: 4 },
+    { type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', content: '[Subagent started: pid 4343 · stop: kill -- -4343 · when it ends, a message "Subagent pid 4343 ended" with its result comes to you by itself; no need to poll]', call: 4 },
     { type: 'BackgroundStarted', call: 4, pid: 4343, log: '/home/background/4343.log', session: 'ses_4343' },
   ]);
   expect(g.gate.status()?.text).toContain('answer complete');
@@ -180,7 +180,7 @@ test('a call with worktree is asked for with the argument; its Tool Result names
     { type: 'BlockAdded', id: 4, kind: 'Tool Call', origin: 'model', tool: 'subagent', content: 'fix', worktree: true },
     {
       type: 'BlockAdded', id: 5, kind: 'Tool Result', origin: 'tool', call: 4,
-      content: '[Subagent started: pid 4343 · log /home/background/4343.log · stop: kill -- -4343 · worktree /home/worktrees/ses_4343 · branch resector/ses_4343]',
+      content: '[Subagent started: pid 4343 · stop: kill -- -4343 · worktree /home/worktrees/ses_4343 · branch resector/ses_4343 · when it ends, a message "Subagent pid 4343 ended" with its result comes to you by itself; no need to poll]',
     },
     { type: 'BackgroundStarted', call: 4, pid: 4343, log: '/home/background/4343.log', session: 'ses_4343', worktree: WORKTREE },
   ]);

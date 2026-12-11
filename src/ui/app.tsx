@@ -7,11 +7,11 @@ import { Dock, type DockLayout, createDockControl } from './dock-view';
 import type { Compaction } from '../gate';
 import { createScreen, type ScreenOptions } from './screen';
 import { around } from './format';
-import { count } from '../gate/text';
+import { backgroundText, count } from '../gate/text';
 import { FilterLine, Header } from './header';
 import { dockMode, type KeyMode, keysOf } from './hints';
 import { createKeys, modifierOf } from './keys';
-import { Band, ErrorBand, errorBandLines, Footer, footerLines, inputLinesOf, PromptBand, promptLines } from './parts';
+import { Band, ErrorBand, errorBandLines, Footer, footerLines, footerText, inputLinesOf, PromptBand, promptLines } from './parts';
 import { type Pointer, setPointer } from './pointer';
 import { Checks, Found, Preview, ReferenceHint, type Shown } from './preview';
 import { createFind } from './find';
@@ -173,6 +173,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   // An error has its own band; the footer then shows only the hints.
   const error = () => (status()?.tone === 'error' ? status()!.text : null);
   const footerStatus = () => (error() === null ? status() : null);
+  const running = () => backgroundText(gate.runningInBackground());
   const keyMode = (): KeyMode => (docked.open() ? (docked.peeking() ? 'peek' : dockMode(docked.state()!, docked.typingOwn())) : (phase() ?? mode()));
   const keys = () => keysOf(gate, suggestion() ? (suggestion()!.run === null ? 'complete' : suggestion()!.stay ? 'toggle' : 'suggest') : keyMode(), error() !== null);
   const errorLines = () => (error() === null ? 0 : errorBandLines(error()!, width()) + 1);
@@ -182,7 +183,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   // The band in the preview's place: the dock grows past the preview's height when it needs to, leaving one block row;
   // the preview again while reading older rows.
   const beside = () =>
-    size().height - 2 - 2 - (gate.hiding() ? 1 : 0) - 1 - errorLines() - 1 - suggest.shown().length - footerLines(footerStatus()?.text ?? '', keys(), width()) - promptLines(inputLines());
+    size().height - 2 - 2 - (gate.hiding() ? 1 : 0) - 1 - errorLines() - 1 - suggest.shown().length - footerLines(footerText(footerStatus()?.text ?? '', running()), keys(), width()) - promptLines(inputLines());
   const dockLayout = createMemo(() => (docked.open() && !docked.peeking() && docked.state() ? docked.layout(width() - 2, Math.max(previewHeight(), beside() - 1)) : null));
   const dockLines = () => {
     const l = dockLayout();
@@ -258,7 +259,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
   const logOf = (row: Row) => (polled(), row.kind === 'Tool Result' && !row.live ? gate.backgroundLog(row.id) : null);
   const shown = (row: Row): Shown => {
     const block = blockOf(row);
-    return { kind: row.kind, content: logOf(row)?.text.replace(/\n$/, '') ?? row.content, tool: block?.tool, file: block?.file, live: row.live, root: props.approval.root };
+    return { kind: row.kind, content: row.content, tool: block?.tool, file: block?.file, live: row.live, root: props.approval.root };
   };
   const selectedRow = () => rows().find(r => isSelected(gate, r));
   // Copy on select: the text selected with the mouse goes to the clipboard on release.
@@ -310,11 +311,17 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
                     {(verdict: () => Verdict) => <Checks verdict={verdict()} />}
                   </Show>
                   <ReferenceHint block={blockOf(row())} />
-                  <Show when={logOf(row())}>
-                    {(log: () => { path: string; running: boolean }) => <text fg={MUTED}>{`log ${log().path} · ${log().running ? 'running' : 'ended'}`}</text>}
-                  </Show>
                   <Show when={foundIn(row().id).length > 0} fallback={<Preview shown={shown(row())} />}>
                     <Found content={row().content} found={foundIn(row().id)} length={find.term().length} current={find.current()?.at} />
+                  </Show>
+                  {/* What was sent above, the Background Process's log below it: the log is not sent. */}
+                  <Show when={logOf(row())}>
+                    {(log: () => { path: string; text: string; running: boolean }) => (
+                      <>
+                        <text fg={MUTED}>{`\nlog ${log().path} · ${log().running ? 'running' : 'ended'} · not sent`}</text>
+                        <Preview shown={{ ...shown(row()), content: log().text.replace(/\n$/, '') }} />
+                      </>
+                    )}
                   </Show>
                 </scrollbox>
               </Band>
@@ -365,7 +372,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
           </Show>
         </Show>
       </PromptBand>
-      <Footer status={footerStatus()} hints={keys()} width={width()} />
+      <Footer status={footerStatus()} running={running()} hints={keys()} width={width()} />
     </box>
   );
 }

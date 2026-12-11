@@ -9,10 +9,11 @@ useHarness();
 const background = (command: string) => ({ name: 'bash', arguments: JSON.stringify({ command, background: true }) });
 
 // The model starts `command` in the background; it runs without asking, the answer `up` follows.
-async function started(command: string) {
+// timings: the server's for the answer.
+async function started(command: string, timings?: Record<string, number>) {
   await start({ global: { '*': 'allow' }, background: 0.3 });
   fake.reply({ chunks: [], calls: [background(command)] });
-  fake.reply({ chunks: ['up'] });
+  fake.reply({ chunks: ['up'], timings });
   await write('go');
   return frameMatching(ui, f => f.includes('answer complete'));
 }
@@ -24,15 +25,16 @@ test('the call’s row shows its Background Process running, then how it ended',
   expect(line(ended, /Tool Call/)).not.toContain('running');
 });
 
-test('the preview of its Tool Result shows the log, live while it runs', async () => {
+test('the preview of its Tool Result shows what was sent, below it the log, live while it runs', async () => {
   await started('echo one; sleep 0.6; echo two; sleep 30');
   // From the answer up to the Tool Result.
   await press('up');
-  const frame = await frameMatching(ui, f => /^┃ Tool Result {2}#\d+/m.test(f) && /^┃ one\s/m.test(f));
+  const frame = await frameMatching(ui, f => /^┃ Tool Result {2}#\d+/m.test(f) && /\.log · running · not sent/.test(f) && /^┃ one\s/m.test(f));
   expect(frame).not.toMatch(/^┃ two\s/m);
-  expect(frame).toMatch(/\.log · running/);
-  // It follows the log's end.
+  // It follows the log's end; what was sent is above the log.
   await frameMatching(ui, f => /^┃ one\s/m.test(f) && /^┃ two\s/m.test(f));
+  for (let i = 0; i < 6; i++) ui.mockInput.pressArrow('up', { shift: true });
+  await frameMatching(ui, f => /running in the background: pid \d+/.test(f));
 });
 
 test('k on the row of a running Background Process kills it; the hint shows only there', async () => {
@@ -109,4 +111,14 @@ test('a Question answering an exit Note sets the begun text aside; it is back on
   await frameMatching(ui, f => f.includes('Restart it?') && !f.includes('and then'));
   ui.mockInput.pressEnter();
   await frameMatching(ui, f => /Assistant +restarted/.test(f) && f.includes('and then'));
+});
+
+test('the footer counts the running Background Processes until they end; the answer\'s speed shows then', async () => {
+  const frame = await started('sleep 1', { predicted_per_second: 42.5 });
+  expect(line(frame, /answer complete/)).toContain('▶ 1 background');
+  expect(frame).not.toContain('tok/s');
+  // The answer to its exit Note.
+  fake.reply({ chunks: ['noted'], timings: { predicted_per_second: 42.5 } });
+  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f) && /answer complete · 42\.5 tok\/s/.test(f));
+  expect(ended).not.toContain('▶ 1 background');
 });

@@ -68,3 +68,9 @@ const ORIGIN_TITLE: Partial<Record<string, string>> = { environment: 'Environmen
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// What runs in the background, for the footer: `▶ 2 subagents · 1 background`; null while nothing does.
+export function backgroundText({ subagents, processes }: { subagents: number; processes: number }): string | null {
+  const parts = [subagents && `${subagents} subagent${subagents === 1 ? '' : 's'}`, processes && `${processes} background`].filter(Boolean);
+  return parts.length ? `▶ ${parts.join(' · ')}` : null;
+}

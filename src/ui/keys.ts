@@ -43,6 +43,7 @@ export const CONTEXT_KEYS: Binding[] = [
   { key: 'y', run: gate => gate.approve(), hint: 'run once', single: true, when: pending },
   { key: 'a', run: gate => gate.allowForSession(), hint: 'allow for session', single: true, when: pending },
   { key: 'n', run: gate => gate.reject(), hint: 'reject', single: true, when: pending },
+  { key: 'k', run: gate => gate.killBackground(), hint: 'kill', single: true, busy: true, when: gate => gate.killable() },
   // No move while a Kind Filter hides blocks.
   { key: 'alt+up', run: gate => gate.move(-1), label: '⌥↑↓', hint: 'move', single: true, when: gate => !gate.hiding() },
   { key: 'alt+down', run: gate => gate.move(1), single: true },
@@ -53,7 +54,6 @@ export const CONTEXT_KEYS: Binding[] = [
   { key: 'e', run: gate => gate.edit(), hint: 'edit', single: true },
   { key: 's', run: (_, ui) => ui.startFind(), hint: 'find', busy: true },
   { key: 'f', run: gate => gate.cycleView(), hint: 'filter', busy: true },
-  { key: 'k', run: gate => gate.killBackground(), hint: 'kill', single: true, busy: true, when: gate => gate.killable() },
   { key: 'd', run: gate => gate.remove(), hint: 'remove', marked: 'remove' },
   { key: 'space', run: gate => gate.toggleMark(), hint: 'mark', marked: 'mark' },
   { key: 'c', run: gate => gate.startCompaction(), hint: 'compact', marked: 'compact' },

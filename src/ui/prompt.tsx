@@ -2,8 +2,7 @@
 import { Match, Show, Switch } from 'solid-js';
 import type { Compaction, Status, Streaming } from '../gate';
 import type { Screen } from './screen';
-import { cell } from './format';
-import { count, formatTokens, rateText, titleOf } from '../gate/text';
+import { count, formatTokens, rateText } from '../gate/text';
 import { ACCENT, KIND_COLOR, MUTED, TONE } from './theme';
 
 export type Mode = 'context' | 'input' | 'find';
@@ -51,11 +50,15 @@ export function statusOf(gate: Screen, spin: string): Status | null {
   // Esc pressed once: the loop stops after this step.
   const stop = (step: string) => (gate.stopping() ? ` · stops after this ${step}` : '');
   const r = gate.running();
-  if (r) return { text: `${spin} running: ${cell(titleOf(r.call), 50).trimEnd()} · ${Math.round((Date.now() - r.started) / 1000)}s / ${r.timeout}s${stop('call')}`, tone: 'warn' };
+  if (r) return { text: `${spin} call running · ${Math.round((Date.now() - r.started) / 1000)}s / ${r.timeout}s${stop('call')}`, tone: 'warn' };
   if (gate.policing()) return { text: `${spin} policy ${gate.policing()} running${stop('answer')}`, tone: 'warn' };
   if (gate.compacting()?.phase === 'running') return { text: `${spin} compacting with ${gate.compacting()!.profile}`, tone: 'warn' };
   const s = gate.streaming();
-  return s ? { text: `${spin} model is ${streamingText(s)}${stop('answer')}`, tone: 'warn' } : gate.status();
+  if (s) return { text: `${spin} model is ${streamingText(s)}${stop('answer')}`, tone: 'warn' };
+  // The answer's speed only once nothing runs in the background: the footer counts what does instead.
+  const done = gate.status();
+  const { subagents, processes } = gate.runningInBackground();
+  return done?.speed && !subagents && !processes ? { ...done, text: `${done.text} · ${done.speed}` } : done;
 }
 
 // What the streaming model does, with its speed once tokens come.

@@ -99,8 +99,8 @@ export function createToolLoop(k: Kernel, sel: View, rules: Rules, git: GitSlice
       return false;
     }
     const status = answerStatus(result, notRun);
-    const text = [policy, status.text, speed, miss && `⚠ ${miss}`].filter(Boolean).join(' · ');
-    setStatus({ text, tone: miss ? 'warn' : status.tone });
+    const text = [policy, status.text, miss && `⚠ ${miss}`].filter(Boolean).join(' · ');
+    setStatus({ text, tone: miss ? 'warn' : status.tone, ...(speed && { speed }) });
     return status.tone === 'ok';
   }
 

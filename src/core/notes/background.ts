@@ -10,6 +10,7 @@ type Exited = Extract<SessionEvent, { type: 'BackgroundExited' }>;
 const startsOf = (events: SessionEvent[]) =>
   new Map(events.flatMap(e => (e.type === 'BackgroundStarted' ? [[e.call, e] as const] : [])));
 const hasExited = (events: SessionEvent[], call: number) => events.some(e => e.type === 'BackgroundExited' && e.call === call);
+const isSubagent = (events: SessionEvent[], call: number) => events.some(e => e.type === 'BlockAdded' && e.id === call && e.tool === 'subagent');
 
 // The Background Process running as process group `pid`.
 export const runningAs = (events: SessionEvent[], pid: number): Started | undefined =>
@@ -22,11 +23,16 @@ export function exitOf(events: SessionEvent[], pid: number, end: BackgroundEnd):
   return start ? { type: 'BackgroundExited', call: start.call, ...end } : null;
 }
 
-// The Subagents running, counted from the log: one whose call is removed from the Context still runs.
-export function runningSubagents(events: SessionEvent[]): number {
-  const isSubagent = (call: number) => events.some(e => e.type === 'BlockAdded' && e.id === call && e.tool === 'subagent');
-  return [...startsOf(events).keys()].filter(call => isSubagent(call) && !hasExited(events, call)).length;
+// The Background Processes running, Subagents apart from the rest, counted from the log: one whose call is removed
+// from the Context still runs.
+export function runningInBackground(events: SessionEvent[]): { subagents: number; processes: number } {
+  const running = [...startsOf(events).keys()].filter(call => !hasExited(events, call));
+  const subagents = running.filter(call => isSubagent(events, call)).length;
+  return { subagents, processes: running.length - subagents };
 }
+// The Subagents running; with `from`, only those started by the events from there on.
+export const runningSubagents = (events: SessionEvent[], from = 0): number =>
+  [...startsOf(events.slice(from)).keys()].filter(call => !hasExited(events, call) && isSubagent(events, call)).length;
 
 const REASON: Record<string, string> = {
   'session ended': 'stopped when the session ended',

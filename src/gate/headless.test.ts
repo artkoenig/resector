@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { TOOLS } from '../core/tools/catalog';
 import { BUILT_IN } from '../core/policy/built-in';
 import type { Policy } from '../core/policy/policy';
-import { background, bash, gateWith, results } from './gate.harness';
+import { background, bash, gateWith, results, subagent } from './gate.harness';
 import type { Terminal } from './ports';
 
 const QUESTION = { question: 'Which one?', header: 'pick', options: [{ label: 'a', description: 'A' }, { label: 'b', description: 'B' }], recommended: 'a' };
@@ -234,4 +234,31 @@ test('exit Notes of the run\'s own Background Processes come before the summary 
   expect(await g.gate.run({ prompt: 'hi', summary: { ...SUMMARY, asking } })).toMatchObject({ kind: 'answer', summary: { text: 'the summary' } });
   const blocks = g.events.filter(e => e.type === 'BlockAdded').slice(-3);
   expect(blocks).toMatchObject([{ kind: 'Note', origin: 'background' }, { kind: 'User', content: SUMMARY.prompt }, { kind: 'Assistant', content: 'the summary' }]);
+});
+
+test('an answer while a Subagent runs does not end the run: its exit Note is sent when it ends, the run goes on', async () => {
+  const g = gateWith({ tools: TOOLS, global: { subagent: 'allow' } });
+  g.reply({ calls: [subagent('look')] }, { content: 'waiting for it' }, { content: 'it found x' });
+  const run = g.gate.run({ prompt: 'hi' });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(g.sent).toHaveLength(2);
+  g.exit(4343, { exit: 0 });
+  expect(await run).toMatchObject({ kind: 'answer', text: 'it found x', turns: 3 });
+  expect(g.events.filter(e => e.type === 'BlockAdded').at(-2)).toMatchObject({ kind: 'Note', origin: 'background' });
+});
+
+test('a run does not wait for other Background Processes', async () => {
+  const g = gateWith({ tools: TOOLS, global: { 'serve *': 'allow' } });
+  g.reply({ calls: [background('serve x')] }, { content: 'serving' });
+  expect(await g.gate.run({ prompt: 'hi' })).toMatchObject({ kind: 'answer', text: 'serving', turns: 2 });
+});
+
+test('an abort ends the wait for a Subagent', async () => {
+  const g = gateWith({ tools: TOOLS, global: { subagent: 'allow' } });
+  g.reply({ calls: [subagent('look')] }, { content: 'waiting for it' });
+  const stop = new AbortController();
+  const run = g.gate.run({ prompt: 'hi', signal: stop.signal });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  stop.abort();
+  expect(await run).toMatchObject({ kind: 'aborted' });
 });
