@@ -76,13 +76,13 @@ export function createToolLoop(k: Kernel, sel: View, rules: Rules, git: GitSlice
   }
 
   // The answer's text and Tool Calls become blocks; its calls are decided by the rules.
-  // `policy`: what the active policy did before the request.
+  // `policy`: what the active policy did before the request; `speed`: how fast the answer was generated.
   // Returns whether the answer ended the tool loop: complete, without calls.
   // A subagent call says where its Subagent runs, also when the config and not the call asks for the worktree:
   // decided once, as the user approves it.
   const inPlace = <E extends SessionEvent>(e: E): E =>
     e.type === 'BlockAdded' && e.kind === 'Tool Call' && e.tool === 'subagent' && tools.subagents.worktree(e.worktree) ? { ...e, worktree: true } : e;
-  function finish(result: ChatResult, policy: string | null): boolean {
+  function finish(result: ChatResult, policy: string | null, speed: string | null = null): boolean {
     // Calls to a tool denied by rule are parsed too: they are answered "denied by rule".
     const { events: blocks, notRun } = answerBlocks(result, nextId(), [...k.toolsOn(), ...rules.denied()]);
     const events = blocks.map(inPlace);
@@ -100,7 +100,7 @@ export function createToolLoop(k: Kernel, sel: View, rules: Rules, git: GitSlice
     }
     const status = answerStatus(result, notRun);
     const text = [policy, status.text, miss && `⚠ ${miss}`].filter(Boolean).join(' · ');
-    setStatus({ text, tone: miss ? 'warn' : status.tone });
+    setStatus({ text, tone: miss ? 'warn' : status.tone, ...(speed && { speed }) });
     return status.tone === 'ok';
   }
 

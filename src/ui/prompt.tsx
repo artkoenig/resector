@@ -2,7 +2,7 @@
 import { Match, Show, Switch } from 'solid-js';
 import type { Compaction, Status, Streaming } from '../gate';
 import type { Screen } from './screen';
-import { count, formatTokens } from '../gate/text';
+import { count, formatTokens, rateText } from '../gate/text';
 import { ACCENT, KIND_COLOR, MUTED, TONE } from './theme';
 
 export type Mode = 'context' | 'input' | 'find';
@@ -54,8 +54,25 @@ export function statusOf(gate: Screen, spin: string): Status | null {
   if (gate.policing()) return { text: `${spin} policy ${gate.policing()} running${stop('answer')}`, tone: 'warn' };
   if (gate.compacting()?.phase === 'running') return { text: `${spin} compacting with ${gate.compacting()!.profile}`, tone: 'warn' };
   const s = gate.streaming();
-  return s ? { text: `${spin} model is ${streamingText(s)}${stop('answer')}`, tone: 'warn' } : gate.status();
+  if (s) return { text: `${spin} model is ${streamingText(s)}${stop('answer')}`, tone: 'warn' };
+  // The answer's speed only once nothing runs in the background: the footer counts what does instead.
+  const done = gate.status();
+  const { subagents, processes } = gate.runningInBackground();
+  return done?.speed && !subagents && !processes ? { ...done, text: `${done.text} · ${done.speed}` } : done;
 }
 
-// What the streaming model does.
-const streamingText = (s: Streaming) => (s.thinking && !s.text ? 'thinking' : 'responding');
+// What the streaming model does, with its speed once tokens come.
+function streamingText(s: Streaming): string {
+  const doing = s.thinking && !s.text ? 'thinking' : 'responding';
+  const speed = s.first === null ? null : speedOf(s.first, s.tokens);
+  return speed ? `${doing} · ${speed}` : doing;
+}
+
+// The speed shown changes once a second, not with every token or spinner frame.
+let shown: { first: number; second: number; text: string | null } | null = null;
+function speedOf(first: number, tokens: number): string | null {
+  const ms = Date.now() - first;
+  const second = Math.floor(ms / 1000);
+  if (shown?.first !== first || shown.second !== second || shown.text === null) shown = { first, second, text: rateText(tokens, ms) };
+  return shown.text;
+}

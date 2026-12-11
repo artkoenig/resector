@@ -7,7 +7,7 @@ import type { Policy } from '../core/policy/policy';
 import { inlineImages, renderNative } from '../core/render/native';
 import { openingBlocks } from '../core/session/session';
 import type { ChatResult } from '../core/tools/answer';
-import { errorText, formatTokens } from './text';
+import { errorText, formatTokens, generationRate, speedText } from './text';
 import { perFrame } from './frame';
 import type { BackgroundSlice } from './background';
 import type { GitSlice } from './git';
@@ -138,10 +138,12 @@ export function createSend(k: Kernel, sel: View, deps: { loop: ToolLoop; policy:
         live.first ??= Date.now();
         frame.schedule();
       };
+      const sent = Date.now();
       const chat = backend().chat(inlineImages(payload, deps.project.images.load), { signal: abort.signal, onDelta, onThinking, onToken, maxTokens: k.budgetOf(total).maxTokens });
       const result = await chat.finally(frame.flush);
+      const speed = speedOf(result, live, sent);
       setStreaming(null);
-      ended = loop.finish(result, did);
+      ended = loop.finish(result, did, speed);
     } catch (e) {
       setStreaming(null);
       setStatus({ text: `backend error: ${errorText(e)}`, tone: 'error' });
@@ -161,4 +163,17 @@ export function createSend(k: Kernel, sel: View, deps: { loop: ToolLoop; policy:
   }
 
   return { api: { send } };
+}
+
+// What the server measured; else measured here: generation by the server's token count when it reports one,
+// without prefill (before the first token); a first token within half a second is not worth telling.
+function speedOf(result: ChatResult, { tokens, first }: Streaming, sent: number): string | null {
+  const server = result.speed ?? {};
+  if (first === null) return speedText(server);
+  const wait = first - sent;
+  return speedText({
+    generation: server.generation ?? generationRate(result.usage?.completion_tokens ?? tokens, Date.now() - first) ?? undefined,
+    prompt: server.prompt,
+    firstToken: server.firstToken ?? (wait < 500 ? undefined : wait),
+  });
 }

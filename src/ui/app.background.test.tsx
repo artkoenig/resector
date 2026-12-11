@@ -9,10 +9,11 @@ useHarness();
 const background = (command: string) => ({ name: 'bash', arguments: JSON.stringify({ command, background: true }) });
 
 // The model starts `command` in the background; it runs without asking, the answer `up` follows.
-async function started(command: string) {
+// timings: the server's for the answer.
+async function started(command: string, timings?: Record<string, number>) {
   await start({ global: { '*': 'allow' }, background: 0.3 });
   fake.reply({ chunks: [], calls: [background(command)] });
-  fake.reply({ chunks: ['up'] });
+  fake.reply({ chunks: ['up'], timings });
   await write('go');
   return frameMatching(ui, f => f.includes('answer complete'));
 }
@@ -112,16 +113,12 @@ test('a Question answering an exit Note sets the begun text aside; it is back on
   await frameMatching(ui, f => /Assistant +restarted/.test(f) && f.includes('and then'));
 });
 
-test('the footer counts the running Background Processes until they end', async () => {
-  const frame = await started('sleep 1');
+test('the footer counts the running Background Processes until they end; the answer\'s speed shows then', async () => {
+  const frame = await started('sleep 1', { predicted_per_second: 42.5 });
   expect(line(frame, /answer complete/)).toContain('▶ 1 background');
-  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f));
-  expect(ended).not.toContain('▶ 1 background');
-});
-
-test('the footer counts the running Background Processes until they end', async () => {
-  const frame = await started('sleep 1');
-  expect(line(frame, /answer complete/)).toContain('▶ 1 background');
-  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f));
+  expect(frame).not.toContain('tok/s');
+  // The answer to its exit Note.
+  fake.reply({ chunks: ['noted'], timings: { predicted_per_second: 42.5 } });
+  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f) && /answer complete · 42\.5 tok\/s/.test(f));
   expect(ended).not.toContain('▶ 1 background');
 });
