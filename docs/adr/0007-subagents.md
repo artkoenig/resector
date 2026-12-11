@@ -36,19 +36,21 @@ call it through bash. A Subagent inherits nothing of the parent's Context.
 
 It is the one every Background Process has:
 
-- Releasing the parent Session (close, switch, quit, the end of a Headless Run) stops its Subagents.
+- Releasing the parent Session (close, switch, quit, an aborted Headless Run or one with its turns used up) stops its
+  Subagents.
 - The user kills one with `k` on its Tool Pair, the model with `kill -- -<pid>`. Interrupting the parent's request
   does not stop it.
 - When a Subagent ends while the parent Session is at rest at the Review Gate, its exit Note is sent at once (see
-  The result). Nothing waits for a Subagent: a headless parent that answers without calls ends and stops its
-  Subagents; a model that wants their results there waits itself (e.g. `sleep` through bash), and the tool's
-  description says so.
+  The result). A headless parent that answers without calls while Subagents it started run does not end: as at rest,
+  each one's exit Note is sent when it ends, and the run ends once it answers without calls and none of them runs.
 - Max turns is the configured Headless Run value. There is no time limit.
 - At most `subagent.max` Subagents (default 2) run at once per parent Session. A call over the limit fails at once
   with an error as its Tool Result; nothing is queued.
 
-We rejected a Headless Run that waits for its Background Processes: with a server among them it would never end, and
-waiting for Subagents only would make a Subagent more than a Background Process.
+We rejected a Headless Run that waits for all its Background Processes: with a server among them it would never end.
+It waits for its Subagents only. A Background Process started by bash is a server or watcher, whose result nobody
+waits for; a Subagent is work whose result the parent wants. Earlier the model had to wait itself (`sleep` through
+bash), guessing how long and spending turns on it.
 
 ## The result
 

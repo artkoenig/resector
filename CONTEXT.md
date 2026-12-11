@@ -80,7 +80,7 @@ Stop of the Tool Loop at the Review Gate with the results unsent, for the user t
 _Avoid_: pause, break
 
 **Headless Run**:
-One prompt run without the Review Gate: the Tool Loop goes on through Holds until the model answers without calls or the turns are used, and the run ends with its Outcome (the last answer, an error, aborted, or max turns). Tool Approval and Questions are asked on the terminal, or declined without one.
+One prompt run without the Review Gate: the Tool Loop goes on through Holds until the model answers without calls while no Subagent it started runs (each one's exit Note is sent when it ends) or the turns are used, and the run ends with its Outcome (the last answer, an error, aborted, or max turns). Tool Approval and Questions are asked on the terminal, or declined without one.
 _Avoid_: batch mode, print mode, non-interactive mode
 
 **Kind Filter**:
@@ -92,7 +92,7 @@ Jump at the Review Gate to the Context Blocks it shows (removed ones excepted) w
 _Avoid_: search, filter, grep
 
 **Headless Run**:
-One prompt run from the command line (`resector -p`) without the Review Gate: the Tool Loop goes on through Holds until the model answers without calls or `--max-turns` is reached, and only the last answer goes to stdout. Tool Approval and Questions are asked on the terminal, or declined without one. Always a new Session, logged and resumable at the Review Gate.
+One prompt run from the command line (`resector -p`) without the Review Gate: the Tool Loop goes on through Holds until the model answers without calls while no Subagent it started runs (each one's exit Note is sent when it ends) or `--max-turns` is reached, and only the last answer goes to stdout. Tool Approval and Questions are asked on the terminal, or declined without one. Always a new Session, logged and resumable at the Review Gate.
 _Avoid_: batch mode, print mode, non-interactive mode
 
 ### Measurement

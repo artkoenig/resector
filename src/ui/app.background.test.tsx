@@ -24,15 +24,16 @@ test('the call’s row shows its Background Process running, then how it ended',
   expect(line(ended, /Tool Call/)).not.toContain('running');
 });
 
-test('the preview of its Tool Result shows the log, live while it runs', async () => {
+test('the preview of its Tool Result shows what was sent, below it the log, live while it runs', async () => {
   await started('echo one; sleep 0.6; echo two; sleep 30');
   // From the answer up to the Tool Result.
   await press('up');
-  const frame = await frameMatching(ui, f => /^┃ Tool Result {2}#\d+/m.test(f) && /^┃ one\s/m.test(f));
+  const frame = await frameMatching(ui, f => /^┃ Tool Result {2}#\d+/m.test(f) && /\.log · running · not sent/.test(f) && /^┃ one\s/m.test(f));
   expect(frame).not.toMatch(/^┃ two\s/m);
-  expect(frame).toMatch(/\.log · running/);
-  // It follows the log's end.
+  // It follows the log's end; what was sent is above the log.
   await frameMatching(ui, f => /^┃ one\s/m.test(f) && /^┃ two\s/m.test(f));
+  for (let i = 0; i < 6; i++) ui.mockInput.pressArrow('up', { shift: true });
+  await frameMatching(ui, f => /running in the background: pid \d+/.test(f));
 });
 
 test('k on the row of a running Background Process kills it; the hint shows only there', async () => {
@@ -109,4 +110,18 @@ test('a Question answering an exit Note sets the begun text aside; it is back on
   await frameMatching(ui, f => f.includes('Restart it?') && !f.includes('and then'));
   ui.mockInput.pressEnter();
   await frameMatching(ui, f => /Assistant +restarted/.test(f) && f.includes('and then'));
+});
+
+test('the footer counts the running Background Processes until they end', async () => {
+  const frame = await started('sleep 1');
+  expect(line(frame, /answer complete/)).toContain('▶ 1 background');
+  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f));
+  expect(ended).not.toContain('▶ 1 background');
+});
+
+test('the footer counts the running Background Processes until they end', async () => {
+  const frame = await started('sleep 1');
+  expect(line(frame, /answer complete/)).toContain('▶ 1 background');
+  const ended = await frameMatching(ui, f => /Tool Call.*■ exited 0/.test(f));
+  expect(ended).not.toContain('▶ 1 background');
 });

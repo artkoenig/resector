@@ -8,7 +8,7 @@ const CATALOG: ToolDefinition[] = [
     name: 'bash',
     description:
       'Run a shell command in the project root. Returns combined stdout/stderr and the exit code. ' +
-      'With background: true it keeps running: returns its first output, pid and log file after a few seconds. Use it only for processes that do not end by themselves (servers, watchers); ' +
+      'With background: true it keeps running: returns its first output and pid; a message tells when it ends. Use it only for processes that do not end by themselves (servers, watchers); ' +
       'run commands whose result you need (builds, tests, installs) without it, even when they take long.',
     parameters: {
       type: 'object',
@@ -41,11 +41,10 @@ const CATALOG: ToolDefinition[] = [
     name: 'subagent',
     description:
       'Start a subagent: a run of its own that works on the prompt in the background with the same project. It does not know ' +
-      'this conversation, so the prompt must hold everything it needs. Returns at once with its pid and log file; it keeps ' +
-      'running, and a Note with its summary tells you once it ended: do not poll, a session at rest gets it by itself. A headless run (-p) has to wait for it itself (e.g. sleep through bash): ' +
-      'when you answer without calls, the run ends and stops its subagents. Set `worktree` as soon as the subagent changes files: ' +
+      'this conversation, so the prompt must hold everything it needs. Returns at once with its pid; it keeps ' +
+      'running, and a message with its summary comes to you by itself once it ended: do not poll or wait for it. Set `worktree` as soon as the subagent changes files: ' +
       'it then works in a git worktree of its own, on a branch started from your HEAD; your uncommitted changes are not in it. ' +
-      'The result and the Note name the worktree and its branch; bringing its commits in is your work (e.g. git merge <branch>). ' +
+      'The result and that message name the worktree and its branch; bringing its commits in is your work (e.g. git merge <branch>). ' +
       'A worktree it leaves without commits or changes is removed.',
     parameters: {
       type: 'object',

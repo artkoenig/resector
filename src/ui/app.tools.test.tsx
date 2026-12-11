@@ -37,7 +37,7 @@ test('a Tool Call waits at ? approve; y runs it, its Tool Result row follows and
 test('Esc again kills a running command: partial output + ⚠ killed', async () => {
   const { events } = await asked(['echo partial; sleep 5']);
   await press('y');
-  let frame = await frameMatching(ui, f => f.includes('running: echo partial') && /^┃ partial\s*$/m.test(f));
+  let frame = await frameMatching(ui, f => f.includes('call running · ') && /^┃ partial\s*$/m.test(f));
   expect(frame).toMatch(/\d+s \/ 120s/);
   expect(frame).toContain('esc stop after');
   expect(line(frame, /Tool Result/)).toMatch(/5\s+Tool Result\s+→ echo partial.*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/);

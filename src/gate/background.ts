@@ -1,6 +1,6 @@
 // Background Processes at the Gate: their exits logged, an exit Note for each, which a Session at rest sends; the user's kill.
-import { batch, createEffect, on, onCleanup } from 'solid-js';
-import { endedBy, exitOf, owedExitNotes } from '../core/notes/background';
+import { batch, createEffect, createMemo, on, onCleanup } from 'solid-js';
+import { endedBy, exitOf, owedExitNotes, runningInBackground } from '../core/notes/background';
 import type { Kernel } from './kernel';
 import type { Background } from './ports';
 import type { View } from './types';
@@ -78,5 +78,8 @@ export function createBackgroundSlice(k: Kernel, sel: View, background: Backgrou
     if (process) background?.stop(process.pid);
   }
 
-  return { addExitNotes, api: { backgroundLog, killable: () => !!background && !!selectedRunning(), killBackground } };
+  // How many run now: Subagents, other Background Processes.
+  const running = createMemo(() => runningInBackground(k.events()));
+
+  return { addExitNotes, api: { runningInBackground: running, backgroundLog, killable: () => !!background && !!selectedRunning(), killBackground } };
 }

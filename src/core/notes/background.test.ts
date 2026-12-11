@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SessionEvent } from '../log/events';
-import { endedBy, exitNoteText, exitOf, owedExitNotes, runningSubagents } from './background';
+import { endedBy, exitNoteText, exitOf, owedExitNotes, runningInBackground, runningSubagents } from './background';
 
 const call = (id: number, content: string): SessionEvent => ({ type: 'BlockAdded', id, kind: 'Tool Call', origin: 'model', content, background: true });
 const started = (c: number, pid: number): SessionEvent => ({ type: 'BackgroundStarted', call: c, pid, log: `/logs/${pid}.log` });
@@ -81,4 +81,24 @@ test('the running Subagents are the started subagent calls without an exit', () 
   expect(runningSubagents([])).toBe(0);
   const otherEvent = { type: 'Edited', id: 5, tool: 'subagent' } as unknown as SessionEvent;
   expect(runningSubagents([otherEvent, started(5)])).toBe(0);
+});
+
+test('the running Background Processes: Subagents apart from the other ones', () => {
+  const call = (id: number, tool?: 'subagent') => ({ type: 'BlockAdded' as const, id, kind: 'Tool Call' as const, origin: 'model' as const, content: 'x', ...(tool && { tool }) });
+  const started = (call: number) => ({ type: 'BackgroundStarted' as const, call, pid: call, log: '' });
+  const events: SessionEvent[] = [call(1, 'subagent'), call(2), call(3), started(1), started(2), started(3), { type: 'BackgroundExited', call: 3, exit: 0 }];
+  expect(runningInBackground(events)).toEqual({ subagents: 1, processes: 1 });
+  expect(runningInBackground([])).toEqual({ subagents: 0, processes: 0 });
+});
+
+test('the running Subagents started from an event on', () => {
+  const events: SessionEvent[] = [
+    { type: 'BlockAdded', id: 4, kind: 'Tool Call', origin: 'model', tool: 'subagent', content: 'old' },
+    { type: 'BackgroundStarted', call: 4, pid: 1, log: '/1.log' },
+    { type: 'BlockAdded', id: 6, kind: 'Tool Call', origin: 'model', tool: 'subagent', content: 'new' },
+    { type: 'BackgroundStarted', call: 6, pid: 2, log: '/2.log' },
+  ];
+  expect(runningSubagents(events)).toBe(2);
+  expect(runningSubagents(events, 2)).toBe(1);
+  expect(runningSubagents([...events, { type: 'BackgroundExited', call: 6, exit: 0 }], 2)).toBe(0);
 });

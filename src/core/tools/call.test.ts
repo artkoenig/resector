@@ -67,12 +67,12 @@ test('a Background Process still running: its last 20 lines, then its pid, log, 
   const output = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
   const lines = Array.from({ length: 20 }, (_, i) => `line ${i + 6}`).join('\n');
   expect(resultText({ output, exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120))
-    .toBe(`${lines}\n[running in the background: pid 42 · log /h/42.log · stop: kill -- -42 · a Note tells you when it ends; no need to poll]`);
+    .toBe(`${lines}\n[running in the background: pid 42 · stop: kill -- -42 · when it ends, a message "Background Process pid 42 ended" comes to you by itself; no need to poll]`);
   expect(resultText({ output: '', exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120))
-    .toBe('[running in the background: pid 42 · log /h/42.log · stop: kill -- -42 · a Note tells you when it ends; no need to poll]');
-  // A Subagent's output is in its log only.
+    .toBe('[running in the background: pid 42 · stop: kill -- -42 · when it ends, a message "Background Process pid 42 ended" comes to you by itself; no need to poll]');
+  // A Subagent's output is in its log only, which its result does not name.
   expect(resultText({ output: 'a\n', exit: null, stopped: null, background: { pid: 42, log: '/h/42.log' } }, 120, 'subagent'))
-    .toBe('[Subagent started: pid 42 · log /h/42.log · stop: kill -- -42]');
+    .toBe('[Subagent started: pid 42 · stop: kill -- -42 · when it ends, a message "Subagent pid 42 ended" with its result comes to you by itself; no need to poll]');
 });
 
 test('how the run ended is read back from the result; a result without that line has none', () => {
@@ -121,5 +121,5 @@ test('a subagent call with worktree: true runs in a worktree of its own; it is s
 test('a Subagent started in a worktree: its result names the worktree and its branch', () => {
   const worktree = { path: '/data/worktrees/ses_a', branch: 'resector/ses_a', base: 'abc' };
   expect(resultText({ output: '', exit: null, stopped: null, background: { pid: 42, log: '/h/42.log', worktree } }, 120, 'subagent'))
-    .toBe('[Subagent started: pid 42 · log /h/42.log · stop: kill -- -42 · worktree /data/worktrees/ses_a · branch resector/ses_a]');
+    .toBe('[Subagent started: pid 42 · stop: kill -- -42 · worktree /data/worktrees/ses_a · branch resector/ses_a · when it ends, a message "Subagent pid 42 ended" with its result comes to you by itself; no need to poll]');
 });

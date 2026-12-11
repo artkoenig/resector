@@ -29,26 +29,41 @@ function fitting(status: string, hints: readonly Hint[], width: number): Hint[] 
   while (shown.length > 1 && !fits(status, shown, width)) shown.splice(shown.length - 2, 1);
   return fits(status, shown, width) ? shown : [];
 }
+// The footer's left side: the status, then what runs in the background.
+const RUNNING_GAP = '   ';
+export const footerText = (status: string, running?: string | null) => (running ? (status ? `${status}${RUNNING_GAP}${running}` : running) : status);
+
 // Only a status too long for the line wraps, inside the margins so it stays one block.
 export const footerLines = (status: string, hints: readonly Hint[], width: number) =>
   fitting(status, hints, width).length ? 1 : linesOf(status, width - 4);
 
-export function Footer(props: { status: Status | null; hints: readonly Hint[]; width: number }) {
-  const text = () => props.status?.text ?? '';
+// running: what runs in the background, in the accent colour after the status.
+export function Footer(props: { status: Status | null; running?: string | null; hints: readonly Hint[]; width: number }) {
+  const status = () => props.status?.text ?? '';
+  const text = () => footerText(status(), props.running);
   const shown = () => fitting(text(), props.hints, props.width);
   const gap = () => ' '.repeat(Math.max(1, props.width - 2 - text().length - hintsText(shown()).length - 2));
   const fg = () => TONE[props.status?.tone ?? 'info'];
+  const left = () => (
+    <>
+      <span style={{ fg: fg() }}>{status()}</span>
+      <Show when={props.running}>
+        <span style={{ fg: ACCENT }}>{`${status() ? RUNNING_GAP : ''}${props.running}`}</span>
+      </Show>
+    </>
+  );
   return (
     <Show
       when={shown().length}
       fallback={
         <box flexShrink={0} paddingLeft={2} paddingRight={2}>
-          <text selectable={false} fg={fg()}>{text()}</text>
+          <text selectable={false} fg={fg()}>{left()}</text>
         </box>
       }
     >
       <text selectable={false} flexShrink={0}>
-        <span style={{ fg: fg() }}>{`  ${text()}`}</span>
+        <span>{'  '}</span>
+        {left()}
         <span>{gap()}</span>
         <Hints hints={shown()} />
       </text>

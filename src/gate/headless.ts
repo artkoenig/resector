@@ -1,7 +1,8 @@
 // Headless Run: the Tool Loop driven without the Review Gate. The prompt is sent and the loop goes on until the model
-// answers without calls; a Hold does not stop it. The run ends with an Outcome.
+// answers without calls and no Subagent of it runs; a Hold does not stop it. The run ends with an Outcome.
 import * as ops from '../core/context/operations';
 import type { SessionEvent } from '../core/log/events';
+import { runningSubagents } from '../core/notes/background';
 import type { Block } from '../core/log/fold';
 import { errorText } from './text';
 import type { Kernel } from './kernel';
@@ -75,6 +76,22 @@ export function createHeadless(k: Kernel, loop: ToolLoop, rules: Rules, submit: 
     for (let quiet = 0; quiet < 2; quiet = busy() ? 0 : quiet + 1) await new Promise(resolve => setTimeout(resolve, busy() ? 5 : 0));
   }
 
+  // While Subagents the run started run, an answer does not end it: each one's exit Note is sent when it ends, as at
+  // rest. Not with its turns used up: nothing could be sent. Other Background Processes (servers, watchers) are not
+  // waited for: they may never end.
+  async function awaitSubagents(r: Run) {
+    const running = () => runningSubagents(k.events(), r.from);
+    const goesOn = () => !r.signal.aborted && requests(r).length < r.maxTurns && k.status()?.tone !== 'error';
+    while (running() > 0 && goesOn()) {
+      const before = running();
+      while (running() >= before && !r.signal.aborted) await new Promise(resolve => setTimeout(resolve, 20));
+      if (r.signal.aborted) return;
+      addExitNotes();
+      send();
+      await ended(r);
+    }
+  }
+
   function outcome(r: Run): Outcome {
     const sent = requests(r);
     const counts = { turns: sent.length, tokens: sent.at(-1)?.tokens ?? 0 };
@@ -131,6 +148,7 @@ export function createHeadless(k: Kernel, loop: ToolLoop, rules: Rules, submit: 
     try {
       submit(prompt);
       await ended(r);
+      await awaitSubagents(r);
       const done = outcome(r);
       return summary && (done.kind === 'answer' || done.kind === 'max-turns') ? await summarize(r, done, summary) : done;
     } finally {

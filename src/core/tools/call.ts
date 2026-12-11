@@ -55,12 +55,13 @@ export const callArguments = (tool: Tool, content: string, { background, worktre
 // Tool Result content: the output as is, then a line saying how the run ended. A Subagent's is the line only.
 export function resultText({ output, exit, stopped, leftover, background }: RunResult, timeout: number, tool?: Tool): string {
   if (background) {
-    const { pid, log, worktree } = background;
-    const where = `pid ${pid} · log ${log} · stop: kill -- -${pid}`;
-    if (tool === 'subagent') return `[Subagent started: ${where}${worktree ? ` · worktree ${worktree.path} · branch ${worktree.branch}` : ''}]`;
+    const { pid, worktree } = background;
+    // No log file: models poll a file they know of, though how the process ended comes to them by itself.
+    const stop = `stop: kill -- -${pid}`;
+    if (tool === 'subagent')
+      return `[Subagent started: pid ${pid} · ${stop}${worktree ? ` · worktree ${worktree.path} · branch ${worktree.branch}` : ''} · when it ends, a message "Subagent pid ${pid} ended" with its result comes to you by itself; no need to poll]`;
     const last = output.trimEnd().split('\n').slice(-BACKGROUND_LINES).join('\n');
-    // Without it, models poll with sleep for an exit that comes to them by itself.
-    return [last, `[running in the background: ${where} · a Note tells you when it ends; no need to poll]`].filter(Boolean).join('\n');
+    return [last, `[running in the background: pid ${pid} · ${stop} · when it ends, a message "Background Process pid ${pid} ended" comes to you by itself; no need to poll]`].filter(Boolean).join('\n');
   }
   const end = stopped === 'killed' ? '[killed]' : stopped === 'timeout' ? `[timeout after ${timeout} s]` : `[exit ${exit}]`;
   const lines = [output.trimEnd(), leftover ? '[processes it left running were killed; start servers and other processes that keep running with background: true]' : '', end];
