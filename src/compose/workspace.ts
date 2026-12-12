@@ -16,7 +16,7 @@ import { listProjectFiles, probeEnvironment, projectFiles, projectImages, projec
 import { discoverSkills } from '../adapters/fs/skills';
 import { ensureWorktree, isRepository, listBranches, locateCheckout, mainCheckout, removeWorktree, settleWorktree, status, switchBranch, topLevel, watchHead, worktreeDirty } from '../adapters/git/git';
 import { createSearcher } from '../adapters/search/ddgr';
-import type { SessionStore } from '../adapters/store/sessions';
+import type { OpenSession, SessionStore } from '../adapters/store/sessions';
 import type { Split } from '../core/approval/approval';
 import type { BackgroundEnd, SessionEvent } from '../core/log/events';
 import { fold } from '../core/log/fold';
@@ -28,7 +28,7 @@ import type { Settings } from '../core/config/headless';
 import { familyOf, subagentsOf } from '../core/session/family';
 import { checkoutOf, inWorktree, newSession, skillsUpdate, summarize, type SessionRef } from '../core/session/session';
 import type { Skill } from '../core/skills/skills';
-import type { AutoApprove, Background as Processes, Backend, GateOptions, Git, Policies, SessionLog, Status } from '../gate';
+import type { AutoApprove, Background as Processes, GateOptions, Git, Policies, SessionLog, Status } from '../gate';
 import { errorText } from '../gate/text';
 
 export type WorkspaceOptions = {
@@ -51,6 +51,7 @@ export type StartWith = Omit<Settings, 'show' | 'maxTurns'>;
 // release: stops the session's Background Processes, then frees it for other instances.
 export type Opened = { id: string; options: Omit<GateOptions, ViewOptions>; release: () => Promise<void> };
 export type Workspace = Awaited<ReturnType<typeof openWorkspace>>;
+type Session = { opened: OpenSession; events: SessionEvent[] };
 
 const DEFAULT_TIMEOUT = 120;
 // Seconds a Background Process is waited for before its result.
@@ -199,36 +200,8 @@ export async function openWorkspace(options: WorkspaceOptions) {
     autoConfigured = true;
     // From the checkout's top level, also when started in a subdirectory.
     const skills = discoverSkills(topLevel(here), paths.home);
-    let { opened, events, notice } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
-    const drop = () => {
-      opened.release();
-      if (!which) store.delete(opened.id);
-    };
-    let profile = fold(events).profile;
-    let backend: Backend;
-    try {
-      backend = await connect(loaded.profile(profile), opened.id);
-    } catch (e) {
-      // A profile asked for by name stays; the default one or a resumed session's gives way to one that runs now.
-      const other = which || start?.profile === undefined ? await runningProfile(loaded, profile) : null;
-      if (!other) {
-        drop();
-        throw e;
-      }
-      if (which) {
-        const fallback: SessionEvent = { type: 'ProfileFallback', profile: other };
-        opened.log.append(fallback);
-        events.push(fallback);
-      } else {
-        drop();
-        ({ opened, events } = create(loaded, start, skills, id, other));
-      }
-      profile = other;
-      backend = await connect(loaded.profile(profile), opened.id).catch(e => {
-        drop();
-        throw e;
-      });
-    }
+    const { notice, ...session } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
+    const { opened, events, profile, backend } = await connected(loaded, session, { which, start, id }, skills);
     const { dir, checkout, warning } = sessionDir(events, opened.id);
     const instruction = () => loaded.compactionInstruction();
     // One per opened session, also across a worktree's reopen.
@@ -244,6 +217,31 @@ export async function openWorkspace(options: WorkspaceOptions) {
         compactor: compactor(loaded, profile, opened.id), policies, autoApprove, skills, background: exitsLogged(background, opened.log, () => store.read(opened.id)),
       },
     };
+  }
+  // The session on its profile's backend. Where that fails, a profile asked for by name stays; the default one or a
+  // resumed session's gives way to one whose model runs now. A new session is dropped if it gets no backend.
+  async function connected(loaded: Loaded, session: Session, how: OpenWith, skills: Skill[]) {
+    const profile = fold(session.events).profile;
+    try {
+      return { ...session, profile, backend: await connect(loaded.profile(profile), session.opened.id) };
+    } catch (e) {
+      const other = how.which || how.start?.profile === undefined ? await runningProfile(loaded, profile) : null;
+      if (!other) throw dropped(session, how, e);
+      const moved = how.which ? fellBack(session, other) : (dropped(session, how), create(loaded, how.start, skills, how.id, other));
+      const backend = await connect(loaded.profile(other), moved.opened.id).catch(e => Promise.reject(dropped(moved, how, e)));
+      return { ...moved, profile: other, backend };
+    }
+  }
+  // Released, and deleted unless resumed; the error it failed with.
+  function dropped({ opened }: Session, { which }: OpenWith, error?: unknown) {
+    opened.release();
+    if (!which) store.delete(opened.id);
+    return error;
+  }
+  function fellBack(session: Session, profile: string): Session {
+    const fallback: SessionEvent = { type: 'ProfileFallback', profile };
+    session.opened.log.append(fallback);
+    return { ...session, events: [...session.events, fallback] };
   }
   // The first profile, in config order, whose server answers and runs its model now; null if none does.
   async function runningProfile(loaded: Loaded, failed: string): Promise<string | null> {
