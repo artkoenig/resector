@@ -7,9 +7,10 @@ export const SUBAGENT_ENV = 'RESECTOR_SUBAGENT';
 // The id its parent Session picked for a Subagent's Session.
 export const SUBAGENT_SESSION_ENV = 'RESECTOR_SUBAGENT_SESSION';
 
-// Flags of `resector -p`: the headless section's keys, and Auto-approve, which the config sets for the TUI too.
-export type Flags = Headless & { autoApprove?: boolean };
-export type Settings = Headless & { autoApprove: boolean };
+// Flags of `resector -p`: the headless section's keys, Auto-approve, which the config sets for the TUI too, and the
+// System prompt's text instead of the profile's file.
+export type Flags = Headless & { autoApprove?: boolean; systemPrompt?: string };
+export type Settings = Headless & { autoApprove: boolean; systemPrompt?: string };
 // What exists: Context Policies loaded, tools in the catalog, whether the run is in a git repository.
 export type Known = { policies: string[]; tools: string[]; repository: boolean };
 

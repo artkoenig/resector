@@ -143,7 +143,7 @@ export async function openWorkspace(options: WorkspaceOptions) {
     const opened = store.create(id);
     const profile = loaded.profile(start?.profile);
     // The project instructions are read once, now.
-    const events = newSession(profile.name, loaded.systemPrompt(profile), {
+    const events = newSession(profile.name, start?.systemPrompt ?? loaded.systemPrompt(profile), {
       environment: projectAt(here).environment(),
       // From the checkout's top level, also when started in a subdirectory.
       instructions: projectInstructions(topLevel(here), paths.projectHome.config),

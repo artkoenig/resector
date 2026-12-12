@@ -93,6 +93,14 @@ test('a resumed session gets a new Skills note only when the skills changed or i
   expect(events.at(-1)).toMatchObject({ kind: 'Note', origin: 'skill' });
 });
 
+test('without the skill tool a session gets no Skills note, new or resumed', () => {
+  const skill: Skill = { name: 'a', description: 'd', file: '~/s/a/SKILL.md', body: '', requires: [], files: [] };
+  expect(newSession('p', 'system', { tools: ['bash'], skills: [skill] }).some(e => e.type === 'BlockAdded' && e.origin === 'skill')).toBe(false);
+  expect(newSession('p', 'system', { tools: [], skills: [skill] }).some(e => e.type === 'BlockAdded' && e.origin === 'skill')).toBe(false);
+  expect(newSession('p', 'system', { tools: ['skill'], skills: [skill] }).at(-1)).toMatchObject({ origin: 'skill' });
+  expect(skillsUpdate(newSession('p', 'system', { tools: ['bash'] }), [skill])).toBeNull();
+});
+
 test('a resumed session whose Skills note was removed gets a new one', () => {
   const skill = (description: string): Skill => ({ name: 'a', description, file: '~/s/a/SKILL.md', body: '', requires: [], files: [] });
   const events: SessionEvent[] = [...newSession('p', 'system', { skills: [skill('old')] }), { type: 'Remove', id: 3, by: 'user' }];

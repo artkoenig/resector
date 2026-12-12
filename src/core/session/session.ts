@@ -3,7 +3,7 @@ import type { SessionEvent } from '../log/events';
 import { fold } from '../log/fold';
 import { fileNote } from '../notes/files';
 import { skillsNote, type Skill } from '../skills/skills';
-import { TOOLS, toolsWith } from '../tools/catalog';
+import { TOOLS, toolsIn, toolsWith } from '../tools/catalog';
 
 export type SessionSummary = { title: string; renamed: boolean; profile: string; blocks: number; tokens: number | null };
 
@@ -33,14 +33,18 @@ export function newSession(profile: string, systemPrompt: string, { environment,
   for (const { file, content } of instructions ?? []) {
     events.push({ type: 'BlockAdded', id: events.length, kind: 'Note', origin: 'file', file, content: fileNote(file, content) });
   }
-  if (skills?.length) events.push({ type: 'BlockAdded', id: events.length, kind: 'Note', origin: 'skill', content: skillsNote(skills) });
+  // Without the skill tool the model could load none of them.
+  if (skills?.length && (!tools || tools.includes('skill'))) events.push({ type: 'BlockAdded', id: events.length, kind: 'Note', origin: 'skill', content: skillsNote(skills) });
   return events;
 }
 
 // A resumed session's new Skills note, when the skills on disk differ from what its last one in the Context lists
-// (or it has none, e.g. removed or compacted away: the model would not know the skills otherwise).
+// (or it has none, e.g. removed or compacted away: the model would not know the skills otherwise); none while the
+// Tools Block lacks the skill tool.
 export function skillsUpdate(events: SessionEvent[], skills: Skill[]): SessionEvent | null {
   const context = fold(events);
+  const tools = context.blocks.findLast(b => b.kind === 'Tools');
+  if (tools && !toolsIn(tools.content).includes('skill')) return null;
   // A loaded skill's Note names its skill; the Skills note does not.
   const listed = context.blocks.findLast(b => b.origin === 'skill' && b.skill === undefined);
   const content = skillsNote(skills);
