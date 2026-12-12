@@ -155,8 +155,9 @@ test('changes made after the delete question keep the worktree and the session',
 });
 
 test('when the next session cannot be opened, the current one is not deleted', async () => {
+  // local names a model its server does not list: no profile to fall back to.
   const config = (url: string) =>
-    `{ "profiles": { "local": { "backend": "llamacpp", "endpoint": "${url}", "window": 2048 }, "down": { "backend": "llamacpp", "endpoint": "http://localhost:1" } }, "defaultProfile": "local" }`;
+    `{ "profiles": { "local": { "backend": "llamacpp", "endpoint": "${url}", "model": "elsewhere.gguf", "window": 2048 }, "down": { "backend": "llamacpp", "endpoint": "http://localhost:1" } }, "defaultProfile": "local" }`;
   const { sessionsDir } = await launch({ config, sessions: { ses_a: titled('down', 'unreachable') } });
   await frameMatching(ui, f => f.includes('/ 2k'));
   await command('/sessions');

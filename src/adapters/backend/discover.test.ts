@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { startFakeLlamaCpp } from '../../../test/fake-llamacpp';
 import { startFakeOmlx } from '../../../test/fake-omlx';
-import { discover, LOCAL_SERVERS } from './discover';
+import { discover, LOCAL_SERVERS, servedModels } from './discover';
 
 const stops: (() => void)[] = [];
 afterEach(() => stops.splice(0).forEach(stop => stop()));
@@ -47,4 +47,11 @@ test('a server on the shared port 1234 is classified by its model list, not by t
     { backend: 'omlx', endpoint: omlx.url, model: 'gemma-3-4b' },
     { backend: 'lmstudio', endpoint: lmstudio, model: 'qwen3-8b' },
   ]);
+});
+
+test('the models a server runs; null for a server that does not answer', async () => {
+  const omlx = startFakeOmlx({ models: [{ id: 'a' }, { id: 'b' }] });
+  stops.push(omlx.stop);
+  expect(await servedModels({ backend: 'omlx', endpoint: omlx.url })).toEqual(['a', 'b']);
+  expect(await servedModels({ backend: 'omlx', endpoint: 'http://localhost:1' })).toBeNull();
 });

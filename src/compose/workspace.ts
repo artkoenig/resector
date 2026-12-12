@@ -3,7 +3,8 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createSignal } from 'solid-js';
-import { connect } from '../adapters/backend/connect';
+import { connect, isSupported } from '../adapters/backend/connect';
+import { servedModels } from '../adapters/backend/discover';
 import { createBackground, reapOrphans, type Background } from '../adapters/bash/background';
 import { readReport } from '../adapters/bash/report';
 import { createRunner } from '../adapters/bash/runner';
@@ -27,7 +28,7 @@ import type { Settings } from '../core/config/headless';
 import { familyOf, subagentsOf } from '../core/session/family';
 import { checkoutOf, inWorktree, newSession, skillsUpdate, summarize, type SessionRef } from '../core/session/session';
 import type { Skill } from '../core/skills/skills';
-import type { AutoApprove, Background as Processes, GateOptions, Git, Policies, SessionLog, Status } from '../gate';
+import type { AutoApprove, Background as Processes, Backend, GateOptions, Git, Policies, SessionLog, Status } from '../gate';
 import { errorText } from '../gate/text';
 
 export type WorkspaceOptions = {
@@ -139,9 +140,9 @@ export async function openWorkspace(options: WorkspaceOptions) {
     return other && other !== name ? { profile: other, backend: await connect(config.profile(other), `${session}:compaction`) } : null;
   };
 
-  function create(loaded: Loaded, start: StartWith | undefined, skills: Skill[], id?: string) {
+  function create(loaded: Loaded, start: StartWith | undefined, skills: Skill[], id?: string, name = start?.profile) {
     const opened = store.create(id);
-    const profile = loaded.profile(start?.profile);
+    const profile = loaded.profile(name);
     // The project instructions are read once, now.
     const events = newSession(profile.name, loaded.systemPrompt(profile), {
       environment: projectAt(here).environment(),
@@ -198,13 +199,36 @@ export async function openWorkspace(options: WorkspaceOptions) {
     autoConfigured = true;
     // From the checkout's top level, also when started in a subdirectory.
     const skills = discoverSkills(topLevel(here), paths.home);
-    const { opened, events, notice } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
-    const profile = fold(events).profile;
-    const backend = await connect(loaded.profile(profile), opened.id).catch(e => {
+    let { opened, events, notice } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
+    const drop = () => {
       opened.release();
       if (!which) store.delete(opened.id);
-      throw e;
-    });
+    };
+    let profile = fold(events).profile;
+    let backend: Backend;
+    try {
+      backend = await connect(loaded.profile(profile), opened.id);
+    } catch (e) {
+      // A profile asked for by name stays; the default one or a resumed session's gives way to one that runs now.
+      const other = which || start?.profile === undefined ? await runningProfile(loaded, profile) : null;
+      if (!other) {
+        drop();
+        throw e;
+      }
+      if (which) {
+        const fallback: SessionEvent = { type: 'ProfileFallback', profile: other };
+        opened.log.append(fallback);
+        events.push(fallback);
+      } else {
+        drop();
+        ({ opened, events } = create(loaded, start, skills, id, other));
+      }
+      profile = other;
+      backend = await connect(loaded.profile(profile), opened.id).catch(e => {
+        drop();
+        throw e;
+      });
+    }
     const { dir, checkout, warning } = sessionDir(events, opened.id);
     const instruction = () => loaded.compactionInstruction();
     // One per opened session, also across a worktree's reopen.
@@ -220,6 +244,24 @@ export async function openWorkspace(options: WorkspaceOptions) {
         compactor: compactor(loaded, profile, opened.id), policies, autoApprove, skills, background: exitsLogged(background, opened.log, () => store.read(opened.id)),
       },
     };
+  }
+  // The first profile, in config order, whose server answers and runs its model now; null if none does.
+  async function runningProfile(loaded: Loaded, failed: string): Promise<string | null> {
+    const profiles = Object.keys(loaded.config.profiles)
+      .filter(name => name !== failed)
+      .map(name => loaded.profile(name))
+      .filter(p => isSupported(p.backend));
+    // Each server asked once, all at once.
+    const lists = new Map<string, Promise<string[] | null>>();
+    for (const p of profiles) {
+      const key = `${p.backend} ${p.endpoint}`;
+      if (!lists.has(key)) lists.set(key, servedModels(p));
+    }
+    for (const p of profiles) {
+      const models = await lists.get(`${p.backend} ${p.endpoint}`)!;
+      if (models && (p.model === undefined ? models.length > 0 : models.includes(p.model))) return p.name;
+    }
+    return null;
   }
   // The Gate logs the exits it hears of; without one listening (the Gate replaced on a switch, the sessions view) they
   // are logged here, so a resumed session still has them.

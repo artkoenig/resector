@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startFakeLlamaCpp } from '../../test/fake-llamacpp';
+import { startFakeOmlx } from '../../test/fake-omlx';
 import { startTime } from '../adapters/bash/background';
 import { configPaths } from '../adapters/fs/config';
 import { ensureWorktree } from '../adapters/git/git';
@@ -109,6 +110,50 @@ test('a resumed session whose profile is gone falls back to the default one', as
   expect(id).toBe('ses_old');
   expect(log(id).at(-1)).toEqual({ type: 'ProfileFallback', profile: 'local' });
   expect(options.notice).toEqual({ text: 'resumed "hi there" · profile "gone" not in config → local', tone: 'warn' });
+});
+
+// Profiles in this order: the default one on a model the server does not run, one on a silent port, one on the model
+// it runs.
+async function withRunningModel(sessions?: Sessions) {
+  const omlx = startFakeOmlx({ models: [{ id: 'small', maxModelLen: 4096 }] });
+  released.push(omlx.stop);
+  const setup = await workspace({ sessions });
+  put(setup.paths.global, `{
+    "profiles": {
+      "big": { "backend": "omlx", "endpoint": "${omlx.url}", "model": "big" },
+      "silent": { "backend": "omlx", "endpoint": "http://localhost:1", "model": "small" },
+      "small": { "backend": "omlx", "endpoint": "${omlx.url}", "model": "small" }
+    },
+    "defaultProfile": "big"
+  }`);
+  return setup;
+}
+
+test('a new session whose default profile\'s model does not run starts on the first profile whose model runs', async () => {
+  const { open, log } = await withRunningModel();
+  const { id, options } = await open();
+  expect(log(id)[0]).toMatchObject({ type: 'SessionCreated', profile: 'small' });
+  expect(log(id).some(e => e.type === 'ProfileFallback')).toBe(false);
+  expect(options.notice).toEqual({ text: 'new session', tone: 'ok' });
+});
+
+test('a profile asked for by name does not give way: its backend\'s error stands', async () => {
+  const { open, sessionsDir } = await withRunningModel();
+  await expect(open({ start: { profile: 'big', autoApprove: true } })).rejects.toThrow('oMLX does not serve model "big"');
+  expect(existsSync(join(sessionsDir, 'ses_new.jsonl'))).toBe(false);
+});
+
+test('a resumed session whose model does not run falls back to a profile whose model runs', async () => {
+  const { open, log } = await withRunningModel({ ses_old: chat('big') });
+  const { options } = await open({ which: 'ses_old' });
+  expect(log('ses_old').at(-1)).toEqual({ type: 'ProfileFallback', profile: 'small' });
+  expect(options.notice).toEqual({ text: 'resumed "hi there"', tone: 'ok' });
+});
+
+test('with no profile whose model runs, the default profile\'s error stands', async () => {
+  const { open, paths } = await withRunningModel();
+  put(paths.global, readFileSync(paths.global, 'utf8').replace('"model": "small" }\n    }', '"model": "gone" }\n    }'));
+  await expect(open()).rejects.toThrow('oMLX does not serve model "big"');
 });
 
 test('a session in its worktree runs there', async () => {
