@@ -74,7 +74,7 @@ test('reading an older row, the tool loop leaves the selection there; back on th
   await frameMatching(ui, f => f.includes('answer complete') && /Assistant\s+end/.test(f) && previewed(f) === 'end');
 });
 
-test('a result held back (rejected, denied, killed, timeout) stops the tool loop: Enter sends', async () => {
+test('a result held back (rejected, denied, killed) stops the tool loop: Enter sends', async () => {
   await asked(['echo one', 'echo two']);
   await press('n');
   await frameMatching(ui, f => f.includes('? approve –') && /^ask\s+echo two\s/.test(previewed(f)));

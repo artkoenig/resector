@@ -133,12 +133,14 @@ test('stopped at a call the rules ask for: send still asks for approval', async 
   expect(g.ran).toEqual([]);
 });
 
-test('a command running into the timeout is held with ⚠ timeout', async () => {
+test('a command running into the timeout is not held: its result is sent', async () => {
   const g = await answered(['sleep 5'], { runner: { timeout: 0.3, results: { 'sleep 5': { output: '', exit: null, stopped: 'timeout' } } } });
+  g.reply({ content: 'too slow' });
   g.gate.approve();
   await settled(g.gate);
-  expect(g.events.at(-1)).toMatchObject({ content: '[timeout after 0.3 s]', stopped: 'timeout' });
-  expect(g.gate.status()?.text).toBe('⚠ timeout – review the results, Enter sends');
+  expect(g.events.find(e => e.type === 'BlockAdded' && e.kind === 'Tool Result')).toMatchObject({ content: '[timeout after 0.3 s]' });
+  expect(g.sent).toHaveLength(2);
+  expect(g.gate.status()?.text).toContain('answer complete');
 });
 
 test('an answer cut off at max_tokens runs no call; calls that are no known tool are not run', async () => {
