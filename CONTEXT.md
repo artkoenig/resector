@@ -76,7 +76,7 @@ A Headless Run a Session's model starts with the `subagent` tool; a Background P
 _Avoid_: worker, child agent, task
 
 **Hold**:
-Stop of the Tool Loop at the Review Gate with the results unsent, for the user to review: asked for with Esc, or because a call was not run (rejected, denied) or was stopped (killed, timeout). A Headless Run does not stop at a Hold: the results go back to the model.
+Stop of the Tool Loop at the Review Gate with the results unsent, for the user to review: asked for with Esc, or because a call was not run (rejected, denied) or was killed with Esc. A call running into its timeout does not hold: its result goes back to the model. A Headless Run does not stop at a Hold: the results go back to the model.
 _Avoid_: pause, break
 
 **Headless Run**:

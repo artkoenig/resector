@@ -42,7 +42,8 @@ export function createToolLoop(k: Kernel, sel: View, rules: Rules, git: GitSlice
   const { follow } = sel;
 
   // Whether the answer's calls leave the results for review at the Gate: one was not run (rejected, denied, not a
-  // bash call) or was stopped (killed, timeout). Otherwise, once every call ran, the results are sent.
+  // bash call) or was killed with Esc. Otherwise, once every call ran, the results are sent: a timeout too, so the
+  // model sees it and the conversation goes on.
   let held = false;
   let driver: Driver | null = null;
 
@@ -188,7 +189,7 @@ export function createToolLoop(k: Kernel, sel: View, rules: Rules, git: GitSlice
     append(ops.toolResult(call, nextId(), result, timeout));
     if (result.background) append({ type: 'BackgroundStarted', call: call.id, ...result.background });
     git.lookAgain();
-    if (result.stopped) held = true;
+    if (result.stopped === 'killed') held = true;
     goOn(result.stopped ? [...notes, `⚠ ${result.stopped}`] : notes);
   }
 
