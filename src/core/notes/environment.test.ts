@@ -18,6 +18,12 @@ test('in a Session Worktree the Note names it with its branch', () => {
   );
 });
 
+test('the Note says where the Session Logs are and which one is the session\'s', () => {
+  expect(environmentText({ ...env, session: { logs: '/data/sessions', id: 'ses_1' } })).toBe(
+    '[environment]\ncwd: /p\nos: linux x64 · shell: bash\ndate: 2026-09-26\ngit branch: main\nsession logs: /data/sessions (this session: ses_1.jsonl)',
+  );
+});
+
 const start = newSession('qwen', 'sys', { environment: text });
 const refresh = (events: SessionEvent[], now: string) => refreshEnvironment(events, fold(events), now);
 const tomorrow = environmentText({ ...env, date: '2026-09-27' });

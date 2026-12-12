@@ -25,17 +25,23 @@ const MODELS = {
   ollama: { path: '/api/tags', models: (l: ModelList, backend: BackendKind): Found[] => l.models!.map(m => ({ backend, model: m.name })) },
 };
 
+// What a server offers; null when it does not answer.
+async function list(server: LocalServer, timeoutMs: number): Promise<Found[] | null> {
+  const { path, models } = MODELS[server.backend];
+  try {
+    const res = await fetch(server.endpoint + path, { signal: AbortSignal.timeout(timeoutMs) });
+    return models((await res.json()) as ModelList, server.backend);
+  } catch {
+    return null;
+  }
+}
+
 export async function discover(servers = LOCAL_SERVERS, timeoutMs = 500): Promise<DiscoveredModel[]> {
-  const lists = await Promise.all(
-    servers.map(async server => {
-      const { path, models } = MODELS[server.backend];
-      try {
-        const res = await fetch(server.endpoint + path, { signal: AbortSignal.timeout(timeoutMs) });
-        return models((await res.json()) as ModelList, server.backend).map(found => ({ ...found, endpoint: server.endpoint }));
-      } catch {
-        return [];
-      }
-    }),
-  );
+  const lists = await Promise.all(servers.map(async server => ((await list(server, timeoutMs)) ?? []).map(found => ({ ...found, endpoint: server.endpoint }))));
   return lists.flat();
+}
+
+// The models a server runs now; null when it does not answer.
+export async function servedModels(server: LocalServer, timeoutMs = 500): Promise<string[] | null> {
+  return (await list(server, timeoutMs))?.map(found => found.model) ?? null;
 }

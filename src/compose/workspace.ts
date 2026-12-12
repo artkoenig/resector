@@ -3,7 +3,8 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createSignal } from 'solid-js';
-import { connect } from '../adapters/backend/connect';
+import { connect, isSupported } from '../adapters/backend/connect';
+import { servedModels } from '../adapters/backend/discover';
 import { createBackground, reapOrphans, type Background } from '../adapters/bash/background';
 import { readReport } from '../adapters/bash/report';
 import { createRunner } from '../adapters/bash/runner';
@@ -15,7 +16,7 @@ import { listProjectFiles, probeEnvironment, projectFiles, projectImages, projec
 import { discoverSkills } from '../adapters/fs/skills';
 import { ensureWorktree, isRepository, listBranches, locateCheckout, mainCheckout, removeWorktree, settleWorktree, status, switchBranch, topLevel, watchHead, worktreeDirty } from '../adapters/git/git';
 import { createSearcher } from '../adapters/search/ddgr';
-import type { SessionStore } from '../adapters/store/sessions';
+import type { OpenSession, SessionStore } from '../adapters/store/sessions';
 import type { Split } from '../core/approval/approval';
 import type { BackgroundEnd, SessionEvent } from '../core/log/events';
 import { fold } from '../core/log/fold';
@@ -50,6 +51,7 @@ export type StartWith = Omit<Settings, 'show' | 'maxTurns'>;
 // release: stops the session's Background Processes, then frees it for other instances.
 export type Opened = { id: string; options: Omit<GateOptions, ViewOptions>; release: () => Promise<void> };
 export type Workspace = Awaited<ReturnType<typeof openWorkspace>>;
+type Session = { opened: OpenSession; events: SessionEvent[] };
 
 const DEFAULT_TIMEOUT = 120;
 // Seconds a Background Process is waited for before its result.
@@ -121,14 +123,14 @@ export async function openWorkspace(options: WorkspaceOptions) {
     const removed = repository ? removeWorktree(here, worktrees, id, force) : null;
     return removed?.kept ? [`branch ${removed.branch} kept – not merged`] : [];
   }
-  // The project as seen from where a session runs: its checkout or its worktree.
-  const projectAt = (dir: string, checkout = here) => ({
+  // The project as seen from where session `id` runs: its checkout or its worktree.
+  const projectAt = (dir: string, id: string, checkout = here) => ({
     read: projectFiles(dir),
     isText: projectTexts(dir),
     // Copies of images sent, shared by the Project's sessions.
     images: projectImages(dir, join(paths.projectHome.data, 'images')),
     list: () => listProjectFiles(dir),
-    environment: () => environmentText({ ...probeEnvironment(dir), worktree: dir !== checkout }),
+    environment: () => environmentText({ ...probeEnvironment(dir), worktree: dir !== checkout, session: { logs: store.dir, id } }),
     open: (path: string) => options.openFile(resolve(dir, path)),
   });
 
@@ -139,12 +141,12 @@ export async function openWorkspace(options: WorkspaceOptions) {
     return other && other !== name ? { profile: other, backend: await connect(config.profile(other), `${session}:compaction`) } : null;
   };
 
-  function create(loaded: Loaded, start: StartWith | undefined, skills: Skill[], id?: string) {
+  function create(loaded: Loaded, start: StartWith | undefined, skills: Skill[], id?: string, name = start?.profile) {
     const opened = store.create(id);
-    const profile = loaded.profile(start?.profile);
+    const profile = loaded.profile(name);
     // The project instructions are read once, now.
     const events = newSession(profile.name, loaded.systemPrompt(profile), {
-      environment: projectAt(here).environment(),
+      environment: projectAt(here, opened.id).environment(),
       // From the checkout's top level, also when started in a subdirectory.
       instructions: projectInstructions(topLevel(here), paths.projectHome.config),
       checkout: here,
@@ -198,13 +200,8 @@ export async function openWorkspace(options: WorkspaceOptions) {
     autoConfigured = true;
     // From the checkout's top level, also when started in a subdirectory.
     const skills = discoverSkills(topLevel(here), paths.home);
-    const { opened, events, notice } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
-    const profile = fold(events).profile;
-    const backend = await connect(loaded.profile(profile), opened.id).catch(e => {
-      opened.release();
-      if (!which) store.delete(opened.id);
-      throw e;
-    });
+    const { notice, ...session } = which ? resume(loaded, which, started, skills) : create(loaded, start, skills, id);
+    const { opened, events, profile, backend } = await connected(loaded, session, { which, start, id }, skills);
     const { dir, checkout, warning } = sessionDir(events, opened.id);
     const instruction = () => loaded.compactionInstruction();
     // One per opened session, also across a worktree's reopen.
@@ -220,6 +217,49 @@ export async function openWorkspace(options: WorkspaceOptions) {
         compactor: compactor(loaded, profile, opened.id), policies, autoApprove, skills, background: exitsLogged(background, opened.log, () => store.read(opened.id)),
       },
     };
+  }
+  // The session on its profile's backend. Where that fails, a profile asked for by name stays; the default one or a
+  // resumed session's gives way to one whose model runs now. A new session is dropped if it gets no backend.
+  async function connected(loaded: Loaded, session: Session, how: OpenWith, skills: Skill[]) {
+    const profile = fold(session.events).profile;
+    try {
+      return { ...session, profile, backend: await connect(loaded.profile(profile), session.opened.id) };
+    } catch (e) {
+      const other = how.which || how.start?.profile === undefined ? await runningProfile(loaded, profile) : null;
+      if (!other) throw dropped(session, how, e);
+      const moved = how.which ? fellBack(session, other) : (dropped(session, how), create(loaded, how.start, skills, how.id, other));
+      const backend = await connect(loaded.profile(other), moved.opened.id).catch(e => Promise.reject(dropped(moved, how, e)));
+      return { ...moved, profile: other, backend };
+    }
+  }
+  // Released, and deleted unless resumed; the error it failed with.
+  function dropped({ opened }: Session, { which }: OpenWith, error?: unknown) {
+    opened.release();
+    if (!which) store.delete(opened.id);
+    return error;
+  }
+  function fellBack(session: Session, profile: string): Session {
+    const fallback: SessionEvent = { type: 'ProfileFallback', profile };
+    session.opened.log.append(fallback);
+    return { ...session, events: [...session.events, fallback] };
+  }
+  // The first profile, in config order, whose server answers and runs its model now; null if none does.
+  async function runningProfile(loaded: Loaded, failed: string): Promise<string | null> {
+    const profiles = Object.keys(loaded.config.profiles)
+      .filter(name => name !== failed)
+      .map(name => loaded.profile(name))
+      .filter(p => isSupported(p.backend));
+    // Each server asked once, all at once.
+    const lists = new Map<string, Promise<string[] | null>>();
+    for (const p of profiles) {
+      const key = `${p.backend} ${p.endpoint}`;
+      if (!lists.has(key)) lists.set(key, servedModels(p));
+    }
+    for (const p of profiles) {
+      const models = await lists.get(`${p.backend} ${p.endpoint}`)!;
+      if (models && (p.model === undefined ? models.length > 0 : models.includes(p.model))) return p.name;
+    }
+    return null;
   }
   // The Gate logs the exits it hears of; without one listening (the Gate replaced on a switch, the sessions view) they
   // are logged here, so a resumed session still has them.
@@ -281,7 +321,7 @@ export async function openWorkspace(options: WorkspaceOptions) {
       searcher: createSearcher({ cwd: dir, timeout: SEARCH_TIMEOUT }),
       subagents: createSubagents({ cwd: dir, profile, config: loaded.config, registry: background, repository, worktrees, session: subagentSession }),
       approval: { split: split!, root: dir, readable: backgroundLogs(id), permissions: () => loaded.permissions },
-      project: projectAt(dir, checkout),
+      project: projectAt(dir, id, checkout),
       git: repository ? git : null,
     };
   }
