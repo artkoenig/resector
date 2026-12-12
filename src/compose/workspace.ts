@@ -122,14 +122,14 @@ export async function openWorkspace(options: WorkspaceOptions) {
     const removed = repository ? removeWorktree(here, worktrees, id, force) : null;
     return removed?.kept ? [`branch ${removed.branch} kept – not merged`] : [];
   }
-  // The project as seen from where a session runs: its checkout or its worktree.
-  const projectAt = (dir: string, checkout = here) => ({
+  // The project as seen from where session `id` runs: its checkout or its worktree.
+  const projectAt = (dir: string, id: string, checkout = here) => ({
     read: projectFiles(dir),
     isText: projectTexts(dir),
     // Copies of images sent, shared by the Project's sessions.
     images: projectImages(dir, join(paths.projectHome.data, 'images')),
     list: () => listProjectFiles(dir),
-    environment: () => environmentText({ ...probeEnvironment(dir), worktree: dir !== checkout }),
+    environment: () => environmentText({ ...probeEnvironment(dir), worktree: dir !== checkout, session: { logs: store.dir, id } }),
     open: (path: string) => options.openFile(resolve(dir, path)),
   });
 
@@ -145,7 +145,7 @@ export async function openWorkspace(options: WorkspaceOptions) {
     const profile = loaded.profile(name);
     // The project instructions are read once, now.
     const events = newSession(profile.name, loaded.systemPrompt(profile), {
-      environment: projectAt(here).environment(),
+      environment: projectAt(here, opened.id).environment(),
       // From the checkout's top level, also when started in a subdirectory.
       instructions: projectInstructions(topLevel(here), paths.projectHome.config),
       checkout: here,
@@ -323,7 +323,7 @@ export async function openWorkspace(options: WorkspaceOptions) {
       searcher: createSearcher({ cwd: dir, timeout: SEARCH_TIMEOUT }),
       subagents: createSubagents({ cwd: dir, profile, config: loaded.config, registry: background, repository, worktrees, session: subagentSession }),
       approval: { split: split!, root: dir, readable: backgroundLogs(id), permissions: () => loaded.permissions },
-      project: projectAt(dir, checkout),
+      project: projectAt(dir, id, checkout),
       git: repository ? git : null,
     };
   }

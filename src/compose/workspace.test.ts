@@ -63,10 +63,13 @@ async function workspace({ extra = '', sessions = {}, files = {}, git = false }:
 }
 
 test('a new session is logged and starts with the default policy on', async () => {
-  const { ws, open, log } = await workspace();
+  const { ws, open, log, sessionsDir } = await workspace();
   const { id, options } = await open();
   expect(id).toBe('ses_new');
   expect(log(id)[0]).toMatchObject({ type: 'SessionCreated', profile: 'local' });
+  expect(log(id).find(e => e.type === 'BlockAdded' && e.origin === 'environment')).toMatchObject({
+    content: expect.stringContaining(`\nsession logs: ${sessionsDir} (this session: ses_new.jsonl)`),
+  });
   expect(ws.policies.active()?.name).toBe('summary-reset');
   expect(options.notice).toEqual({ text: 'new session', tone: 'ok' });
 });

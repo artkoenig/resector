@@ -74,6 +74,8 @@ export function openSessionStore(dir: string, { id = newId } = {}) {
   }
 
   const store = {
+    // Where the Session Logs are.
+    dir,
     list(): StoredSession[] {
       if (!existsSync(dir)) return [];
       return readdirSync(dir)
