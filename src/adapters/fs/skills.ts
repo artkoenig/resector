@@ -1,5 +1,5 @@
-// Skills on disk: SKILL.md folders, read once when a session opens. The project's, then the user's; a name clash
-// lets the project's win. Additional .md files in the folder are read as supplementary content. Paths a skill names
+// Skills on disk: SKILL.md folders in `.agents/skills/` and `.claude/skills/`, read once when a session opens. The
+// project's, then the user's; a name clash lets the project's win, within one root `.claude/` over `.agents/`. Additional .md files in the folder are read as supplementary content. Paths a skill names
 // in its folder become links to them.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,10 +23,14 @@ const textOf = (file: string): string | null => {
   }
 };
 
-// The skills in a `<root>/.claude/skills/` directory, one per subfolder (or link to one) holding a SKILL.md;
+// Folders under a root that hold skills, the later winning a name clash: `.agents/` is shared by coding agents,
+// `.claude/` is more specific.
+const SKILL_DIRS = ['.agents', '.claude'];
+
+// The skills in a `<root>/<dot>/skills/` directory, one per subfolder (or link to one) holding a SKILL.md;
 // unreadable ones skipped.
-function skillsIn(root: string, home: string): Skill[] {
-  const dir = join(root, '.claude', 'skills');
+function skillsIn(root: string, dot: string, home: string): Skill[] {
+  const dir = join(root, dot, 'skills');
   return namesIn(dir).flatMap(name => {
     const file = join(dir, name, 'SKILL.md');
     const text = textOf(file);
@@ -48,10 +52,11 @@ const supplementary = (folder: string): SkillFile[] =>
       return text === null ? [] : [{ name, content: text.trim() }];
     });
 
-// The project's skills, then the user's (`~/.claude/skills/`); on a name clash the project's wins, within one
-// root the last folder by name.
+// The project's skills, then the user's (`~/.agents/skills/`, `~/.claude/skills/`); on a name clash the project's
+// wins, within one root `.claude/` over `.agents/`, within one directory the last folder by name.
 export function discoverSkills(projectRoot: string, home: string): Skill[] {
-  const byName = new Map(skillsIn(home, home).map(s => [s.name, s]));
-  for (const s of skillsIn(projectRoot, home)) byName.set(s.name, s);
+  const byName = new Map<string, Skill>();
+  for (const root of [home, projectRoot])
+    for (const dot of SKILL_DIRS) for (const s of skillsIn(root, dot, home)) byName.set(s.name, s);
   return [...byName.values()];
 }
