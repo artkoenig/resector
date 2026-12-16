@@ -11,6 +11,14 @@ import { Footer, footerLines, HeaderBand, type Hint } from './parts';
 import { ACCENT, BG, KIND_COLOR, MUTED, SELECTED_BG, TEXT, TONE } from './theme';
 
 const PREVIEW_BLOCKS = 6;
+
+// Each key's value worked out once: every move of the selection renders all shown rows and the preview again, and
+// these lookups fold whole Session Logs or run git.
+function once<K extends object, V>(f: (key: K) => V): (key: K) => V {
+  const seen = new WeakMap<K, V>();
+  return key => (seen.has(key) ? seen.get(key)! : (seen.set(key, f(key)), seen.get(key)!));
+}
+
 // Columns besides the title: marker, updated, profile, Context, blocks.
 const FIXED_COLUMNS = 60;
 const KEYS: Hint[] = [['↑↓', 'select'], ['enter', 'open'], ['r', 'rename'], ['d', 'delete'], ['n', 'new'], ['/', 'filter'], ['esc', 'back']];
@@ -57,9 +65,9 @@ export function Sessions(props: SessionsProps) {
   const depths = createMemo(() => new Map(rows().map(r => [r.session.id, r.depth])));
   const depthOf = (s: StoredSession) => depths().get(s.id) ?? 0;
   const label = (s: StoredSession) => (depthOf(s) ? `${'  '.repeat(depthOf(s))}↳ ${s.title}` : s.title);
-  const list = () => rows().map(r => r.session).filter(s => s.title.toLowerCase().includes(filter().toLowerCase()));
+  const list = createMemo(() => rows().map(r => r.session).filter(s => s.title.toLowerCase().includes(filter().toLowerCase())));
   const [selectedId, setSelectedId] = createSignal(props.current());
-  const index = () => Math.max(0, list().findIndex(s => s.id === selectedId()));
+  const index = createMemo(() => Math.max(0, list().findIndex(s => s.id === selectedId())));
   const selected = (): StoredSession | undefined => list()[index()];
   const select = (i: number) => setSelectedId(list()[Math.max(0, Math.min(list().length - 1, i))]?.id ?? '');
   const refresh = () => {
@@ -143,20 +151,24 @@ export function Sessions(props: SessionsProps) {
   // A profile that no longer exists is flagged ⚠ in the error colour.
   const profileOf = (s: StoredSession) =>
     props.profiles.includes(s.profile) ? { text: s.profile, fg: undefined } : { text: `⚠ ${s.profile}`, fg: TONE.error };
-  const context = (s: StoredSession) => {
-    const window = props.windowOf(s.profile);
+  const windows = new Map<string, number | undefined>();
+  const windowOf = (profile: string) => (windows.has(profile) ? windows.get(profile) : windows.set(profile, props.windowOf(profile)).get(profile));
+  const context = once((s: StoredSession) => {
+    const window = windowOf(s.profile);
     const tokens = s.tokens === null ? '–' : formatTokens(s.tokens);
     return { text: window && s.tokens !== null ? `${tokens}/${formatTokens(window)}` : tokens, warn: !!window && s.tokens! > 0.9 * window };
-  };
+  });
+  const blocksOf = once((s: StoredSession) => fold(s.events).blocks);
+  const originOf = once((s: StoredSession) => props.origin(s));
   const preview = () => {
     const s = selected();
     if (!s) return [];
-    const blocks = fold(s.events).blocks;
+    const blocks = blocksOf(s);
     return blocks.slice(-PREVIEW_BLOCKS).map((b, i) => ({ n: blocks.length - Math.min(PREVIEW_BLOCKS, blocks.length) + i + 1, block: b }));
   };
 
   const previewTitle = (s: StoredSession) => {
-    const at = props.origin(s);
+    const at = originOf(s);
     return ` · ${s.id}${depthOf(s) ? ' · Subagent' : ''} · last blocks${at ? ` · ${at}` : ''}`;
   };
   const heading = () => `Sessions · ${all().length} sessions${filter() ? ` · filter "${filter()}"` : ''}`;
