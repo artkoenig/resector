@@ -24,9 +24,9 @@ type Ui = {
 export function createDockControl(gate: Screen, ui: Ui) {
   const [state, setDock] = createSignal<DockState | null>(null);
   const [typingOwn, setTypingOwn] = createSignal(false);
-  // Reading older rows (the wheel over the block table): the preview shows again, the dock waits; the selection
-  // the Question had, to go back to.
-  const [peekFrom, setPeekFrom] = createSignal<number | null>(null);
+  // Reading another row (the wheel over the block table, or selected when the Question came): the preview shows
+  // again, the dock waits until the Question's row is selected. The own answer being typed keeps the dock.
+  const peeking = () => !!state() && !typingOwn() && gate.selected() !== gate.asked()?.call.id;
   // A message the user was writing when the Question came (after a request that started by itself): back once it is answered.
   let aside = '';
   createEffect(
@@ -36,15 +36,12 @@ export function createDockControl(gate: Screen, ui: Ui) {
         if (id !== undefined && !typingOwn() && !ui.compacting()) aside ||= ui.draft();
         setDock(id === undefined ? null : dock.openDock(gate.asked()!.questions));
         setTypingOwn(false);
-        setPeekFrom(null);
         if (id !== undefined) return ui.leaveInput();
         if (aside) ui.startInput(aside)();
         aside = '';
       },
     ),
   );
-  // Back on the Question's row (↑↓ or the wheel), reading ends: the dock shows again, not the call's JSON.
-  createEffect(on(gate.selected, id => id === peekFrom() && setPeekFrom(null), { defer: true }));
   // A step in the dock; a lone single-choice Question is sent with its first answer.
   function step(next: DockState, send = dock.direct(next)) {
     if (send) return gate.answer(dock.answers(next));
@@ -68,10 +65,7 @@ export function createDockControl(gate: Screen, ui: Ui) {
     escape: gate.decline,
     q: ui.onQuit,
   };
-  function back() {
-    gate.reselect(peekFrom()!);
-    setPeekFrom(null);
-  }
+  const back = () => gate.reselect(gate.asked()!.call.id);
   // While reading: ↑↓ select, the preview scrolls; any other key goes back to the Question, q still quits.
   const peekKeys: Record<string, () => void> = {
     up: () => gate.select(-1),
@@ -100,12 +94,8 @@ export function createDockControl(gate: Screen, ui: Ui) {
     state,
     typingOwn,
     open: () => !!state() && !ui.compacting(),
-    peeking: () => peekFrom() !== null,
-    // The wheel moved the selection; the own answer being typed stays.
-    peek: () => {
-      if (!typingOwn() && peekFrom() === null && state()) setPeekFrom(gate.selected());
-    },
-    keyOf: (key: string, name: string) => (typingOwn() ? ownKeys[key] : peekFrom() !== null ? (peekKeys[name] ?? back) : keys[name]),
+    peeking,
+    keyOf: (key: string, name: string) => (typingOwn() ? ownKeys[key] : peeking() ? (peekKeys[name] ?? back) : keys[name]),
     // The dock laid out for the band that takes the preview's place: `width` inside the band, `max` lines with the
     // `more` line.
     layout: (width: number, max: number) => layoutDock(state()!, width, Math.max(1, max - 1)),
