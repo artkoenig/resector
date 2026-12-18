@@ -277,7 +277,7 @@ export function App(props: ScreenOptions & { onQuit: () => void }) {
       <Show when={gate.hiding()}>
         <FilterLine gate={gate} />
       </Show>
-      <BlockTable gate={gate} rows={rows()} visible={visibleRows()} width={width()} onWheel={docked.peek} found={find.open() ? new Set(find.found().map(o => o.id)) : undefined} />
+      <BlockTable gate={gate} rows={rows()} visible={visibleRows()} width={width()} found={find.open() ? new Set(find.found().map(o => o.id)) : undefined} />
       <box flexDirection="column" height={bandHeight() + 1} flexShrink={0}>
         <Show when={dockLayout()}>
           {(layout: () => DockLayout) => (

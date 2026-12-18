@@ -70,6 +70,31 @@ test('the wheel over the block table shows the preview of older rows while the Q
   expect(fake.chatRequests).toHaveLength(1);
 });
 
+test('a Question that comes while an older row is read leaves its preview; the dock shows only on the Question row', async () => {
+  await start({ tools: TOOLS });
+  fake.reply({ chunks: ['my analysis'] });
+  await write('go');
+  await frameMatching(ui, f => f.includes('answer complete'));
+  fake.reply({ chunks: [], calls: [questionCall(RUNTIME)], delay: 0.5 });
+  await write('next');
+  const y = (await frameMatching(ui, f => /\d+\s+User\s+next/.test(f))).split('\n').findIndex(l => /\d+\s+User\s+next/.test(l));
+  // Reading the earlier answer while the model works.
+  await ui.mockMouse.scroll(10, y, 'up');
+  let frame = await frameMatching(ui, f => f.includes('any key goes back to the question'));
+  expect(previewed(frame)).toBe('my analysis');
+  expect(frame).not.toContain('own answer');
+  // Away and back onto that answer: still its preview.
+  await ui.mockMouse.scroll(10, y, 'up');
+  await frameMatching(ui, f => previewed(f) === 'go');
+  await ui.mockMouse.scroll(10, y, 'down');
+  frame = await frameMatching(ui, f => previewed(f) === 'my analysis');
+  expect(frame).toContain('any key goes back to the question');
+  ui.mockInput.pressEscape();
+  frame = await frameMatching(ui, f => f.includes('own answer'));
+  expect(line(frame, /› Bun/)).toMatch(/› Bun .*recommended/);
+  expect(fake.chatRequests).toHaveLength(2);
+});
+
 test('back on the Question row while reading older rows, the dock shows again, not the call as JSON', async () => {
   await questioned(RUNTIME);
   const y = ui.captureCharFrame().split('\n').findIndex(l => /\d+\s+User\s/.test(l));
